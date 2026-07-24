@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.expensemanager</groupId>
-    <artifactId>UET-Expense-Manager</artifactId>
+    <groupId>org.example</groupId>
+    <artifactId>Manager_Expense</artifactId>
     <version>1.0-SNAPSHOT</version>
 
     <properties>
@@ -13,21 +13,4 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-
-    <dependencies>
-        <!-- Thư viện JavaFX Controls bản 25 -->
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-controls</artifactId>
-            <version>25</version>
-        </dependency>
-
-        <!-- Thư viện JavaFX FXML bản 25 -->
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-fxml</artifactId>
-            <version>25</version>
-        </dependency>
-    </dependencies>
-
 </project>
