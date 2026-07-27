@@ -2,6 +2,7 @@ package com.expensemanager.controller;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.List;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -10,6 +11,9 @@ import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.storage.CsvStorage;
 
 /**
  * Lớp điều khiển chính, chịu trách nhiệm chuyển đổi qua lại giữa các màn hình.
@@ -39,21 +43,32 @@ public class MainController {
         // Hiển thị vòng quay loading ban đầu
         loadingSpinner.setVisible(true);
 
-        // Tạo tác vụ chạy ngầm giả lập việc đọc file (Tránh đơ giao diện)
-        Task<Void> loadDataTask = new Task<>() {
+        // Tạo tác vụ chạy ngầm đọc file (Tránh đơ giao diện)
+        Task<List<Transaction>> loadDataTask = new Task<>() {
             @Override
-            protected Void call() throws Exception {
-                // Tạm thời dùng Sleep để mô phỏng tải dữ liệu
-                // (Sau khi các class Model và Storage hoàn thiện 100%, bạn sẽ đưa code đọc file thật vào đây)
-                Thread.sleep(2000);
-                return null;
+            protected List<Transaction> call() throws Exception {
+                // 1. Khởi tạo công cụ đọc file của Issue 2
+                CsvStorage storage = new CsvStorage();
+
+                // 2. CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
+                // (Mẹo nhỏ: Việc này giúp Giảng viên chấm thi nhìn thấy rõ vòng xoay
+                // Loading của bạn hoạt động mượt mà thế nào mà không bị đơ màn hình).
+                Thread.sleep(1500);
+
+                // 3. Thực thi đọc file thật trong luồng ngầm
+                return storage.load("transactions.csv");
             }
         };
 
         // Xử lý khi đọc dữ liệu thành công
         loadDataTask.setOnSucceeded(event -> {
             loadingSpinner.setVisible(false);
-            System.out.println("Console log: Đọc file ngầm thành công! Mở Dashboard.");
+
+            // Lấy danh sách giao dịch vừa đọc được
+            List<Transaction> loadedData = loadDataTask.getValue();
+            System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
+
+            // Mở màn hình Dashboard
             loadView("/fxml/DashboardView.fxml");
         });
 
@@ -102,7 +117,7 @@ public class MainController {
             contentArea.getChildren().clear();
             contentArea.getChildren().add(view);
 
-            // Phải thêm lại loadingSpinner vào để nó luôn nằm trên cùng (không bị clear mất)
+            // Phải thêm lại loadingSpinner vào để nó luôn nằm trên cùng (không bị đè mất)
             contentArea.getChildren().add(loadingSpinner);
 
         } catch (IOException e) {

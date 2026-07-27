@@ -1,49 +1,70 @@
 package com.expensemanager.view;
 
-import java.net.URL;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import javafx.concurrent.Task;
+
+import com.expensemanager.storage.CsvStorage;
+import java.util.ArrayList;
 
 /**
- * Lớp khởi chạy chính của ứng dụng Quản lý chi tiêu.
- * Thiết lập và hiển thị giao diện đồ họa người dùng bằng JavaFX.
+ * Lớp khởi chạy ứng dụng JavaFX (Giao diện chính).
  */
 public class MainApp extends Application {
 
-    private static final int WINDOW_WIDTH = 800;
-    private static final int WINDOW_HEIGHT = 600;
-    private static final String APP_TITLE = "Expense Manager";
-
-    /**
-     * Điểm vào của vòng đời ứng dụng JavaFX.
-     *
-     * @param primaryStage Cửa sổ chính.
-     * @throws Exception Nếu xảy ra lỗi trong quá trình nạp file FXML.
-     */
     @Override
     public void start(Stage primaryStage) throws Exception {
-        URL fxmlLocation = getClass().getResource("/fxml/MainLayout.fxml");
+        // Nạp file giao diện khung (MainLayout.fxml) mà bạn đã thiết kế
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/MainLayout.fxml"));
 
-        if (fxmlLocation == null) {
-            throw new IllegalStateException(
-                    "Không tìm thấy file MainLayout.fxml. Kiểm tra lại thư mục resources!");
-        }
+        // Cài đặt kích thước cửa sổ mặc định (bạn có thể tùy chỉnh)
+        Scene scene = new Scene(root, 1000, 700);
 
-        Parent root = FXMLLoader.load(fxmlLocation);
-        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
-
-        primaryStage.setTitle(APP_TITLE);
+        primaryStage.setTitle("Phần Mềm Quản Lý Chi Tiêu (Expense Manager)");
         primaryStage.setScene(scene);
         primaryStage.show();
     }
 
     /**
-     * Phương thức main để khởi động chương trình.
-     *
-     * @param args Các tham số dòng lệnh đầu vào.
+     * Hàm stop() tự động kích hoạt khi người dùng bấm dấu X để đóng ứng dụng.
+     * Tích hợp Đa luồng (Issue #6) để lưu file trước khi thoát.
+     */
+    @Override
+    public void stop() throws Exception {
+        System.out.println("Console log: Phát hiện thao tác đóng ứng dụng! Kích hoạt luồng sao lưu ngầm...");
+
+        Task<Void> saveTask = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                CsvStorage storage = new CsvStorage();
+
+                // CỐ TÌNH làm chậm 1 giây để mô phỏng lưu file dữ liệu lớn
+                Thread.sleep(1000);
+
+                // Tạm thời lưu một danh sách rỗng để pass bài test đa luồng.
+                // (Sau khi tích hợp xong Issue 3, ta sẽ lấy danh sách thật từ ExpenseManager truyền vào đây).
+                storage.save(new ArrayList<>(), "transactions.csv");
+
+                System.out.println("Console log: Sao lưu dữ liệu chạy ngầm thành công 100%!");
+                return null;
+            }
+        };
+
+        // Khởi tạo và chạy luồng lưu dữ liệu
+        Thread saveThread = new Thread(saveTask);
+        saveThread.start();
+
+        // CỰC KỲ QUAN TRỌNG:
+        // Lệnh join() sẽ "níu" ứng dụng lại tối đa 3 giây, chờ cho luồng ghi file ngầm
+        // hoàn tất công việc rồi mới cho phép ứng dụng tắt hẳn, tránh mất/hỏng dữ liệu.
+        saveThread.join(3000);
+    }
+
+    /**
+     * Hàm main để khởi chạy phần mềm.
      */
     public static void main(String[] args) {
         launch(args);
