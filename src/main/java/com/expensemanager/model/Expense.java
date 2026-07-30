@@ -28,4 +28,14 @@ public class Expense extends Transaction {
     public String toString() {
         return super.toString() + " | Phương thức: " + paymentMethod;
     }
+
+    // Hàm tích hợp kiểm tra vượt ngân sách theo yêu cầu Issue #5 (Đã chuyển vào trong class)
+    public boolean isBudgetExceeded(Budget budget, double currentTotalSpent) {
+        if (budget == null) {
+            return false;
+        }
+        // Tính tổng tiền chi tiêu sau khi cộng thêm khoản chi này
+        double newTotalSpent = currentTotalSpent + this.getAmount();
+        return budget.isExceeded(newTotalSpent);
+    }
 }
