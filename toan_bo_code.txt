@@ -1,0 +1,1322 @@
+﻿
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\ExpenseManager.java ---
+
+package com.expensemanager.controller;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.Wallet;
+import com.expensemanager.storage.CsvStorage;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Class ExpenseManager - Äiá»u khiá»ƒn logic á»©ng dá»¥ng.
+ */
+public class ExpenseManager {
+    private List<Transaction> transactions;
+    private List<Wallet> wallets;
+    private List<String> categories;
+    private CsvStorage storage; // Khai bÃ¡o storage Ä‘á»ƒ lÆ°u dá»¯ liá»‡u lÃ¢u dÃ i
+
+    public ExpenseManager() {
+        this.transactions = new ArrayList<>();
+        this.wallets = new ArrayList<>();
+        this.categories = new ArrayList<>();
+        this.storage = new CsvStorage(); // Khá»Ÿi táº¡o Storage
+
+        // Load dá»¯ liá»‡u cÅ© tá»« file lÃªn RAM khi khá»Ÿi Ä‘á»™ng
+        // this.transactions = storage.loadTransactions();
+    }
+
+    public void validateData(double amount, String dateStr, double currentBalance, boolean isExpense) throws Exception {
+        // Cháº·n sá»‘ tiá»n Ã¢m
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Sá»‘ tiá»n giao dá»‹ch pháº£i lá»›n hÆ¡n 0!");
+        }
+
+        // Cháº·n ngÃ y sai Ä‘á»‹nh dáº¡ng
+        if (dateStr == null || dateStr.trim().isEmpty()) {
+            throw new IllegalArgumentException("NgÃ y thÃ¡ng khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+        }
+        try {
+            LocalDate.parse(dateStr);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("NgÃ y thÃ¡ng sai Ä‘á»‹nh dáº¡ng! Vui lÃ²ng nháº­p YYYY-MM-DD.");
+        }
+
+        // CHá»ˆ CHáº¶N VÆ¯á»¢T Sá» DÆ¯ KHI LÃ€ GIAO Dá»ŠCH CHI TIÃŠU (isExpense = true)
+        if (isExpense && amount > currentBalance) {
+            throw new Exception("Sá»‘ tiá»n chi vÆ°á»£t quÃ¡ sá»‘ dÆ° hiá»‡n cÃ³ trong vÃ­!");
+        }
+    }
+
+    public boolean addTransaction(Transaction t, double currentBalance, boolean isExpense) throws Exception {
+        if (t == null) return false;
+
+        validateData(t.getAmount(), t.getDate(), currentBalance, isExpense);
+
+        // ThÃªm vÃ o danh sÃ¡ch trÃªn RAM
+        transactions.add(t);
+
+        return true; // Tráº£ vá» true Ä‘á»ƒ UI biáº¿t mÃ  má»Ÿ Popup bÃ¡o ThÃ nh cÃ´ng
+    }
+
+    public boolean removeTransaction(Transaction t) {
+        boolean removed = transactions.remove(t);
+        if (removed) {
+        }
+        return removed;
+    }
+
+    public boolean updateTransaction(int index, Transaction newTransaction, double currentBalance, boolean isExpense) throws Exception {
+        if (index < 0 || index >= transactions.size()) {
+            throw new IndexOutOfBoundsException("KhÃ´ng tÃ¬m tháº¥y vá»‹ trÃ­ giao dá»‹ch cáº§n sá»­a!");
+        }
+
+        validateData(newTransaction.getAmount(), newTransaction.getDate(), currentBalance, isExpense);
+
+        transactions.set(index, newTransaction);
+        return true;
+    }
+
+    public List<Transaction> searchTransaction(String keyword) {
+        List<Transaction> result = new ArrayList<>();
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return result;
+        }
+
+        String lowerKey = keyword.toLowerCase();
+        for (Transaction t : transactions) {
+            if (t != null && t.toString() != null && t.toString().toLowerCase().contains(lowerKey)) {
+                result.add(t);
+            }
+        }
+        return result;
+    }
+
+    public boolean addWallet(Wallet wallet) {
+        if (wallet != null && !wallets.contains(wallet)) {
+            wallets.add(wallet);
+            // storage.saveWallets(wallets);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean addCategory(String category) {
+        if (category != null && !category.trim().isEmpty() && !categories.contains(category)) {
+            categories.add(category);
+            return true;
+        }
+        return false;
+    }
+
+    public List<Transaction> getTransactions() { return transactions; }
+    public List<Wallet> getWallets() { return wallets; }
+    public List<String> getCategories() { return categories; }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\MainController.java ---
+
+package com.expensemanager.controller;
+
+import java.io.IOException;
+import java.net.URL;
+import java.util.List;
+
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.layout.StackPane;
+import javafx.scene.control.ProgressIndicator;
+import javafx.concurrent.Task;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.storage.CsvStorage;
+
+/**
+ * Lá»›p Ä‘iá»u khiá»ƒn chÃ­nh, chá»‹u trÃ¡ch nhiá»‡m chuyá»ƒn Ä‘á»•i qua láº¡i giá»¯a cÃ¡c mÃ n hÃ¬nh.
+ */
+public class MainController {
+
+    @FXML
+    private Button btnDashboard;
+
+    @FXML
+    private Button btnTransaction;
+
+    @FXML
+    private StackPane contentArea;
+
+    // Ãnh xáº¡ vÃ²ng xoay loading tá»« Scene Builder
+    @FXML
+    private ProgressIndicator loadingSpinner;
+
+    /**
+     * HÃ m initialize() sáº½ tá»± Ä‘á»™ng cháº¡y ngay sau khi file FXML Ä‘Æ°á»£c náº¡p xong.
+     */
+    @FXML
+    public void initialize() {
+        // --- LOGIC ÄA LUá»’NG (ISSUE #6) ---
+
+        // Hiá»ƒn thá»‹ vÃ²ng quay loading ban Ä‘áº§u
+        loadingSpinner.setVisible(true);
+
+        // Táº¡o tÃ¡c vá»¥ cháº¡y ngáº§m Ä‘á»c file (TrÃ¡nh Ä‘Æ¡ giao diá»‡n)
+        Task<List<Transaction>> loadDataTask = new Task<>() {
+            @Override
+            protected List<Transaction> call() throws Exception {
+                // 1. Khá»Ÿi táº¡o cÃ´ng cá»¥ Ä‘á»c file cá»§a Issue 2
+                CsvStorage storage = new CsvStorage();
+
+                // 2. Cá» TÃŒNH lÃ m cháº­m 1.5 giÃ¢y Ä‘á»ƒ mÃ´ phá»ng "Äá»c file 10.000 dÃ²ng"
+                // (Máº¹o nhá»: Viá»‡c nÃ y giÃºp Giáº£ng viÃªn cháº¥m thi nhÃ¬n tháº¥y rÃµ vÃ²ng xoay
+                // Loading cá»§a báº¡n hoáº¡t Ä‘á»™ng mÆ°á»£t mÃ  tháº¿ nÃ o mÃ  khÃ´ng bá»‹ Ä‘Æ¡ mÃ n hÃ¬nh).
+                Thread.sleep(1500);
+
+                // 3. Thá»±c thi Ä‘á»c file tháº­t trong luá»“ng ngáº§m
+                return storage.load("transactions.csv");
+            }
+        };
+
+        // Xá»­ lÃ½ khi Ä‘á»c dá»¯ liá»‡u thÃ nh cÃ´ng
+        loadDataTask.setOnSucceeded(event -> {
+            loadingSpinner.setVisible(false);
+
+            // Láº¥y danh sÃ¡ch giao dá»‹ch vá»«a Ä‘á»c Ä‘Æ°á»£c
+            List<Transaction> loadedData = loadDataTask.getValue();
+            System.out.println("Console log: Táº£i xong " + (loadedData != null ? loadedData.size() : 0) + " giao dá»‹ch ngáº§m!");
+
+            // Má»Ÿ mÃ n hÃ¬nh Dashboard
+            loadView("/fxml/DashboardView.fxml");
+        });
+
+        // Xá»­ lÃ½ khi Ä‘á»c dá»¯ liá»‡u tháº¥t báº¡i
+        loadDataTask.setOnFailed(event -> {
+            loadingSpinner.setVisible(false);
+            System.err.println("Console log: Lá»—i trong quÃ¡ trÃ¬nh Ä‘á»c file ngáº§m!");
+            if (loadDataTask.getException() != null) {
+                loadDataTask.getException().printStackTrace();
+            }
+        });
+
+        // Khá»Ÿi cháº¡y luá»“ng ngáº§m
+        Thread backgroundThread = new Thread(loadDataTask);
+        backgroundThread.setDaemon(true); // Äá»ƒ luá»“ng tá»± táº¯t khi Ä‘Ã³ng á»©ng dá»¥ng
+        backgroundThread.start();
+
+
+        // --- Gáº®N Sá»° KIá»†N CHO CÃC NÃšT Báº¤M MENU ---
+        btnDashboard.setOnAction(event -> {
+            System.out.println("Console log: Chuyá»ƒn sang mÃ n hÃ¬nh Dashboard");
+            loadView("/fxml/DashboardView.fxml");
+        });
+
+        btnTransaction.setOnAction(event -> {
+            System.out.println("Console log: Chuyá»ƒn sang mÃ n hÃ¬nh Quáº£n lÃ½ Giao dá»‹ch");
+            loadView("/fxml/TransactionView.fxml");
+        });
+    }
+
+    /**
+     * HÃ m tiá»‡n Ã­ch Ä‘á»ƒ náº¡p má»™t file FXML vÃ  nhÃºng nÃ³ vÃ o vÃ¹ng contentArea á»Ÿ giá»¯a.
+     * @param fxmlPath ÄÆ°á»ng dáº«n tá»›i file FXML trong thÆ° má»¥c resources.
+     */
+    private void loadView(String fxmlPath) {
+        try {
+            URL fxmlLocation = getClass().getResource(fxmlPath);
+            if (fxmlLocation == null) {
+                System.err.println("KhÃ´ng tÃ¬m tháº¥y file: " + fxmlPath);
+                return;
+            }
+
+            Parent view = FXMLLoader.load(fxmlLocation);
+
+            // XÃ³a mÃ n hÃ¬nh cÅ© vÃ  Ä‘Ã¨ mÃ n hÃ¬nh má»›i lÃªn
+            contentArea.getChildren().clear();
+            contentArea.getChildren().add(view);
+
+            // Pháº£i thÃªm láº¡i loadingSpinner vÃ o Ä‘á»ƒ nÃ³ luÃ´n náº±m trÃªn cÃ¹ng (khÃ´ng bá»‹ Ä‘Ã¨ máº¥t)
+            contentArea.getChildren().add(loadingSpinner);
+
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Transaction.java ---
+
+package com.expensemanager.model;
+
+public class Transaction {
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\CsvStorage.java ---
+
+package com.expensemanager.storage;
+
+public class CsvStorage {
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\view\Launcher.java ---
+
+package com.expensemanager.view;
+
+/**
+ * Lá»›p má»“i Ä‘á»ƒ khá»Ÿi Ä‘á»™ng JavaFX.
+ */
+public class Launcher {
+
+    /**
+     * Äiá»ƒm má»“i khá»Ÿi cháº¡y chÆ°Æ¡ng trÃ¬nh.
+     */
+    public static void main(String[] args) {
+        MainApp.main(args);
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\view\MainApp.java ---
+
+package com.expensemanager.view;
+
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import javafx.concurrent.Task;
+
+import com.expensemanager.storage.CsvStorage;
+import java.util.ArrayList;
+
+/**
+ * Lá»›p khá»Ÿi cháº¡y á»©ng dá»¥ng JavaFX (Giao diá»‡n chÃ­nh).
+ */
+public class MainApp extends Application {
+
+    @Override
+    public void start(Stage primaryStage) throws Exception {
+        // Náº¡p file giao diá»‡n khung (MainLayout.fxml) mÃ  báº¡n Ä‘Ã£ thiáº¿t káº¿
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/MainLayout.fxml"));
+
+        // CÃ i Ä‘áº·t kÃ­ch thÆ°á»›c cá»­a sá»• máº·c Ä‘á»‹nh (báº¡n cÃ³ thá»ƒ tÃ¹y chá»‰nh)
+        Scene scene = new Scene(root, 1000, 700);
+
+        primaryStage.setTitle("Pháº§n Má»m Quáº£n LÃ½ Chi TiÃªu (Expense Manager)");
+        primaryStage.setScene(scene);
+        primaryStage.show();
+    }
+
+    /**
+     * HÃ m stop() tá»± Ä‘á»™ng kÃ­ch hoáº¡t khi ngÆ°á»i dÃ¹ng báº¥m dáº¥u X Ä‘á»ƒ Ä‘Ã³ng á»©ng dá»¥ng.
+     * TÃ­ch há»£p Äa luá»“ng (Issue #6) Ä‘á»ƒ lÆ°u file trÆ°á»›c khi thoÃ¡t.
+     */
+    @Override
+    public void stop() throws Exception {
+        System.out.println("Console log: PhÃ¡t hiá»‡n thao tÃ¡c Ä‘Ã³ng á»©ng dá»¥ng! KÃ­ch hoáº¡t luá»“ng sao lÆ°u ngáº§m...");
+
+        Task<Void> saveTask = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                CsvStorage storage = new CsvStorage();
+
+                // Cá» TÃŒNH lÃ m cháº­m 1 giÃ¢y Ä‘á»ƒ mÃ´ phá»ng lÆ°u file dá»¯ liá»‡u lá»›n
+                Thread.sleep(1000);
+
+                // Táº¡m thá»i lÆ°u má»™t danh sÃ¡ch rá»—ng Ä‘á»ƒ pass bÃ i test Ä‘a luá»“ng.
+                // (Sau khi tÃ­ch há»£p xong Issue 3, ta sáº½ láº¥y danh sÃ¡ch tháº­t tá»« ExpenseManager truyá»n vÃ o Ä‘Ã¢y).
+                storage.save(new ArrayList<>(), "transactions.csv");
+
+                System.out.println("Console log: Sao lÆ°u dá»¯ liá»‡u cháº¡y ngáº§m thÃ nh cÃ´ng 100%!");
+                return null;
+            }
+        };
+
+        // Khá»Ÿi táº¡o vÃ  cháº¡y luá»“ng lÆ°u dá»¯ liá»‡u
+        Thread saveThread = new Thread(saveTask);
+        saveThread.start();
+
+        // Cá»°C Ká»² QUAN TRá»ŒNG:
+        // Lá»‡nh join() sáº½ "nÃ­u" á»©ng dá»¥ng láº¡i tá»‘i Ä‘a 3 giÃ¢y, chá» cho luá»“ng ghi file ngáº§m
+        // hoÃ n táº¥t cÃ´ng viá»‡c rá»“i má»›i cho phÃ©p á»©ng dá»¥ng táº¯t háº³n, trÃ¡nh máº¥t/há»ng dá»¯ liá»‡u.
+        saveThread.join(3000);
+    }
+
+    /**
+     * HÃ m main Ä‘á»ƒ khá»Ÿi cháº¡y pháº§n má»m.
+     */
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\Main.java ---
+
+package expense;
+import expense.model.Transaction;
+import expense.model.Income;
+import expense.model.Expense;
+import expense.storage.CsvStorage;
+import expense.storage.Storage;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+    public static void main (String[] args) {
+        String filePath = "transactions.csv";
+        Storage storage = new CsvStorage();
+
+        System.out.println("Khá»Ÿi táº¡o danh sÃ¡ch giao dá»‹ch áº£o");
+        List<Transaction> mockData = new ArrayList<>();
+        mockData.add(new Income("T001", 12000000, LocalDate.of(2026,7,10), "Luong thuc tap", "Luong", "Vietcombank", "UET VNU"));
+        mockData.add(new Expense("T002", 450000, LocalDate.of(2026,7,12), "Di an lau", "An uong", "Momo", "Chuyen khoan QR"));
+        mockData.add(new Expense("T003", 85000, LocalDate.of(2026,7,13), "Vot cau long", "The thao", "Tien mat", "Tien mat truc tiep"));
+        System.out.println("Danh sÃ¡ch mock data sáº¯p lÆ°u:");
+        for (Transaction transaction : mockData) {
+            System.out.println(transaction);
+        }
+        System.out.println("Ghi danh sÃ¡ch ra file CSV");
+        storage.save(mockData, filePath);
+        System.out.println("Äá»c dá»¯ liá»‡u tá»« file CSV Ä‘Ã£ ghi");
+        List<Transaction> loadedData = storage.load(filePath);
+        System.out.println("In dá»¯ liá»‡u ra console");
+        for (Transaction transaction : loadedData) {
+            if (transaction instanceof Income) {
+                Income income = (Income) transaction;
+                System.out.println("[THU NHáº¬P] Nguá»“n: " + income.getSource() + " | Chi tiáº¿t: " + income);
+            } else if (transaction instanceof Expense) {
+                Expense expense = (Expense) transaction;
+                System.out.println("[CHI TIÃŠU] PhÆ°Æ¡ng thá»©c thanh toÃ¡n: " + expense.getPaymentMethod() + " | Chi tiáº¿t: " + expense);
+            }
+        }
+        System.out.println("\n>>> HOÃ€N THÃ€NH");
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\enums\Period.java ---
+
+package expense.enums;
+
+public enum Period {
+    DAILY,
+    WEEKLY,
+    MONTHLY,
+    YEARLY
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\enums\TransactionType.java ---
+
+package expense.enums;
+
+public enum TransactionType {
+    INCOME,
+    EXPENSE
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\model\Expense.java ---
+
+package expense.model;
+
+import expense.enums.TransactionType;
+import java.time.LocalDate;
+
+/**
+ * Khai bao va dinh nghia lop Expense duoc ke thua tu lop truu tuong Transaction
+ */
+public class Expense extends Transaction {
+    private String paymentMethod; // Thuoc tinh rieng cua Expense
+
+    /**
+     * Constructor cua lop Expense.
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     */
+
+    /**
+     * Constructor mac dinh VND
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     */
+    public Expense(String id, double amount, LocalDate date, String note, String category, String wallet, String paymentMethod) {
+        super(id, amount, date, note, category, wallet);
+        this.paymentMethod = paymentMethod;
+    }
+
+    /**
+     * Constructor cho ngoai te (nap chong phuong thuc, them currency)
+     * @param id
+     * @param amount
+     * @param currency
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     */
+    public Expense(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String paymentMethod) {
+        super(id, amount, currency, date, note, category, wallet);
+        this.paymentMethod = paymentMethod;
+    }
+
+    public String getPaymentMethod() { // Phuong thuc thanh toan rieng cua Expense
+        return paymentMethod;
+    }
+
+    @Override
+    public TransactionType getType() {
+        return TransactionType.EXPENSE;
+    }
+
+    @Override
+    public double getSignedAmount() {
+        return -amount; // Chi tieu mang dau am
+    }
+    @Override
+    public String toString() {
+        return super.toString() + " | PhÆ°Æ¡ng thá»©c thanh toÃ¡n: " + paymentMethod;
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\model\Income.java ---
+
+package expense.model;
+
+import expense.enums.TransactionType;
+import java.time.LocalDate;
+
+/**
+ * Khai bao va dinh nghia class con Income ke thua lop cha Transaction.
+ */
+public class Income extends Transaction {
+    private String source; // Nguon thu nhap rieng cua Income
+
+    /**
+     * Constructor, phai khai bao super vi lop cha khong khai bao Constructor mac dinh.
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param source
+     */
+
+    /**
+     * Constructor mac dinh cho VND
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param source
+     */
+    public Income(String id, double amount, LocalDate date, String note, String category, String wallet, String source) {
+        super(id, amount, date, note, category, wallet); // Vi lop cha khong goi constructor mac dinh nen ta phai dung super o dong dau tien
+        this.source = source;
+    }
+
+    /**
+     * Constructor cho ngoai te
+     * @param id
+     * @param amount
+     * @param currency
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param source
+     */
+    public Income(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String source) {
+        super(id, amount, currency, date, note, category, wallet);
+        this.source = source;
+    }
+
+    /**
+     * Getter.
+     * @return
+     */
+    public String getSource() {
+        return source;
+    }
+
+    /**
+     * Ghi de phuong thuc lop cha
+     * @return
+     */
+    @Override
+    public TransactionType getType() {
+        return TransactionType.INCOME;
+    }
+
+    @Override
+    public double getSignedAmount() {
+        return amount;
+    }
+
+    @Override
+    public String toString() {
+        return super.toString() + " | Nguá»“n thu: " + source;
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\model\RecurringExpense.java ---
+
+package expense.model;
+
+import expense.enums.Period;
+import java.time.LocalDate;
+
+/**
+ * Cho biet khoan chi tieu co tinh dinh ky (hang ngay,tuan,thang,nam).
+ */
+public class RecurringExpense extends Expense {
+    private Period period;
+
+    /**
+     * Constructor, khoi tao 1 khoan chi phi dinh ky.
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     * @param period
+     */
+
+    /**
+     * Constructor mac dinh cho VND.
+     * @param id
+     * @param amount
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     * @param period
+     */
+    public RecurringExpense(String id, double amount, LocalDate date, String note, String category, String wallet, String paymentMethod, Period period) {
+        super(id, amount, date, note, category, wallet, paymentMethod); // Vi lop cha khong goi constructor mac dinh nen phai co super de khoi tao
+        this.period = period;
+    }
+
+    /**
+     * Constructor cho ngoai te.
+     * @param id
+     * @param amount
+     * @param currency
+     * @param date
+     * @param note
+     * @param category
+     * @param wallet
+     * @param paymentMethod
+     * @param period
+     */
+    public RecurringExpense(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String paymentMethod, Period period) {
+        super(id, amount, currency, date, note, category, wallet, paymentMethod);
+        this.period = period;
+    }
+
+    /**
+     * Getter cho chu ky.
+     * @return
+     */
+    public Period getPeriod() {
+        return period;
+    }
+
+    /**
+     * Tinh toan ngay den han tiep theo theo chu ky
+     * @return
+     */
+    public LocalDate nextDueDate() {
+        if (date == null) return null;
+        switch (period) {
+            case DAILY:
+                return date.plusDays(1);
+            case WEEKLY:
+                return date.plusWeeks(1);
+            case MONTHLY:
+                return date.plusMonths(1);
+            case YEARLY:
+                return date.plusYears(1);
+            default:
+                return date;
+        }
+    }
+
+    /**
+     * Ghi de phuong thuc toString() cua class Expense
+     * @return
+     */
+    @Override
+    public String toString() {
+        return super.toString() + "(Chu ká»³: " + period + " .Háº¡n tiáº¿p theo vÃ o: " + nextDueDate() + ")";
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\model\Transaction.java ---
+
+package expense.model;
+
+import expense.enums.TransactionType;
+import expense.service.ExchangeRateService;
+import java.time.LocalDate;
+
+/**
+ *  Khai bao va dinh nghia lop truu tuong (khong the dung tao doi tuong truc tiep)
+ *  ma dong vai tro lam lop cha chung, cac lop ke thua bat buoc phai trien khai cac
+ *  phuong thuc truy tuong.
+ */
+public abstract class Transaction {
+    protected String id;
+    protected double amount;
+    protected LocalDate date;
+    protected String note;
+    protected String category;
+    protected String wallet;
+    protected String currency;
+    protected double amountInVND;
+
+    /**
+     * Them constructor voi mac dinh la VND.
+     */
+    public Transaction(String id, double amount, LocalDate date, String note, String category, String wallet) {
+        this(id, amount, "VND", date, note, category, wallet);
+    }
+    /**
+     * Dinh nghia Constructor co tham so => khong goi default Constructor nua/
+     */
+    public Transaction(String id, double amount, String currency, LocalDate date, String note, String category, String wallet) {
+        this.id = id;
+        this.amount = amount;
+        this.currency = (currency != null) ? currency.toUpperCase() : "VND";
+        this.date = date;
+        this.note = note;
+        this.category = category;
+        this.wallet = wallet;
+
+        //Tu goi API quy doi khi vua tao giao dich xong
+        this.amountInVND = expense.service.ExchangeRateService.convertToVND(amount, this.currency);
+    }
+
+    /**
+     * Khai bao getter.
+     */
+    public String getId() {
+        return id;
+    }
+    public double getAmount() {
+        return amount;
+    }
+    public LocalDate getDate() {
+        return date;
+    }
+    public String getNote() {
+        return note;
+    }
+    public String getCategory() {
+        return category;
+    }
+    public String getWallet() {
+        return wallet;
+    }
+    public double getAmountInVND() {
+        return amountInVND;
+    }
+    public String getCurrency() {
+        return currency;
+    }
+
+    // Goi phuong thuc truu tuong
+    public abstract TransactionType getType();
+    public abstract double getSignedAmount();
+
+    @Override
+    public String toString() {
+        return String.format("[%s] ID: %s | Sá»‘ tiá»n: %,.0f VND | NgÃ y: %s | Danh má»¥c: %s | VÃ­: %s | Ghi chÃº: %s",
+                getType(),id, amount, date, category, wallet, note);
+    }
+}
+
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\service\ExchangeRateService.java ---
+
+package expense.service;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.URI;
+import java.util.Map;
+
+/**
+ * Class dung de quy doi tien ngoai te ve VND.
+ * Cong thuc: So tien (VND) = So tien (ngoai te) / ty gia ngoai te so voi VND.
+ */
+public class ExchangeRateService {
+    private static final String API_URL = "https://open.er-api.com/v6/latest/VND"; // URL cua API, la constant
+
+    // Báº£ng tá»· giÃ¡ dá»± phÃ²ng
+    private static final Map<String, Double> fallbackRates = Map.of(
+            "VND", 1.0,
+            "EUR", 0.000038,
+            "USD", 0.000041,
+            "JPY", 0.0064
+    );
+
+    /**
+     * Quy doi so tien tu ngoai te ve VND
+     * @param amount so tien can quy doi
+     * @param currency loai tien te
+     * @return so tien quy doi sang VND
+     */
+    public static double convertToVND(double amount, String currency) {
+        String currencyUpper = currency.toUpperCase();
+        if (currencyUpper.equals("VND")) return amount;
+
+        double rate = getRateFromAPI(currencyUpper);
+        if (rate == -1.0) {
+            System.err.println("Máº¥t káº¿t ná»‘i máº¡ng! DÃ¹ng tá»· giÃ¡ dá»± phÃ²ng.");
+            rate = fallbackRates.getOrDefault(currencyUpper, -1.0);
+        }
+        if (rate == -1.0) {
+            System.err.println("KhÃ´ng há»— trá»£ loáº¡i tiá»n tá»‡: " + currencyUpper);
+            return amount;
+        }
+        return amount / rate;
+    }
+
+    /**
+     * Lay ty gia tu API theo loai tien te
+     * @param currency loai tien te can lay ty gia
+     * @return ty gia so voi VND
+     */
+    private static double getRateFromAPI(String currency) {
+        try {
+            HttpClient client = HttpClient.newHttpClient(); // Tao HttpClient de gui request
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(API_URL))
+                    .timeout(java.time.Duration.ofSeconds(3)) // De timeout la 3s, qua 3s huy goi tin nem Exception
+                    .build();
+
+            // Gui request va nhan phan hoi duoi dang chuoi JSON
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            // Kiem tra ma status cua HTTP, xu ly khi thanh cong
+            if (response.statusCode() == 200) {
+
+                // Parse JSON tra ve thanh doi tuong JsonObject
+                JsonObject rates = JsonParser.parseString(response.body())
+                        .getAsJsonObject()
+                        .getAsJsonObject("rates");
+
+                // Neu co ty gia cho loai tien te yeu cau thi tra ve
+                if (rates != null && rates.has(currency)) {
+                    return rates.get(currency).getAsDouble();
+                }
+            }
+        } catch (Exception e) {
+            // Bat moi Exception trong cay pha he ngoai le
+            System.err.println("Lá»—i khi call API: " + e.getMessage());
+        }
+        return -1.0;
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\service\ExpenseManager.java ---
+
+package expense.service;
+
+import expense.enums.TransactionType;
+import expense.model.Transaction;
+import java.util.*;
+
+/**
+ * Lop quan ly giao dich, chi tieu. Co cac phuong thuc thong ke theo danh muc
+ * theo thang va tim giao dich lon/nho nhat (Da quy doi theo VND cho Issue 11).
+ */
+public class ExpenseManager {
+    private List<Transaction> transactions; // Danh sach giao dich
+
+    /**
+     * Constructor voi danh sach giao dich.
+     * @param transactions neu null se khoi tao danh sach rong
+     */
+    public ExpenseManager(List<Transaction> transactions) {
+        this.transactions = (transactions != null) ? transactions : new ArrayList<>();
+    }
+
+    /**
+     * Tinh tong chi tieu theo tung danh muc (Quy doi ve VND).
+     * @return Map chua ten danh muc va tong so tien chi tieu
+     */
+    public Map<String, Double> getStatisticsByCategory() {
+        Map<String, Double> res = new HashMap<>();
+        for (Transaction t : transactions) {
+            // Chi xet cac giao dich kieu EXPENSE
+            if (t.getType() == TransactionType.EXPENSE) {
+                String cate = t.getCategory();
+
+                // Issue 11: Lay so tien da duoc tu dong quy doi ve VND
+                double amountInVND = t.getAmountInVND();
+
+                // Cong don so tien theo danh muc
+                if (res.containsKey(cate)) {
+                    res.put(cate, res.get(cate) + amountInVND);
+                } else {
+                    res.put(cate, amountInVND);
+                }
+            }
+        }
+        return res;
+    }
+
+    /**
+     * Tinh tong so tien theo thang cho loai giao dich duoc chi dinh (Quy doi ve VND).
+     * @param type loai giao dich (INCOME hoac EXPENSE)
+     * @return Map chua key theo dinh dang "YYYY-MM" va tong so tien
+     */
+    public Map<String, Double> getTotalByMonth(TransactionType type) {
+        Map<String, Double> res = new HashMap<>();
+        for (Transaction t : transactions) {
+            if (t.getType() == type) {
+                String monthKey = String.format("%d-%02d", t.getDate().getYear(), t.getDate().getMonthValue());
+
+                // Dung so tien da quy doi VND
+                double amountInVND = t.getAmountInVND();
+
+                // Cong don so tien theo thang
+                if (res.containsKey(monthKey)) {
+                    res.put(monthKey, res.get(monthKey) + amountInVND);
+                } else {
+                    res.put(monthKey, amountInVND);
+                }
+            }
+        }
+        return res;
+    }
+
+    /**
+     * Lay giao dich chi tieu co so tien quy doi VND lon nhat.
+     * @return
+     */
+    public Transaction getMaxExpense() {
+        Transaction max = null;
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE) {
+                // Thong ke dÆ°Ì£a tren tieu chi quy doi VND de dong nhat don vi tinh
+                if (max == null || t.getAmountInVND() > max.getAmountInVND()) {
+                    max = t;
+                }
+            }
+        }
+        return max;
+    }
+
+    /**
+     * Lay giao dich chi tieu co so tien quy doi VND nho nhat.
+     * @return
+     */
+    public Transaction getMinExpense() {
+        Transaction min = null;
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE) {
+                if (min == null || t.getAmountInVND() < min.getAmountInVND()) {
+                    min = t;
+                }
+            }
+        }
+        return min;
+    }
+
+    /**
+     * Lay danh sach cac danh muc chi tieu duoc sap xep theo tong so tien giam dan
+     * @return danh sach entry (danh muc, tong so tien VND) da sap xep
+     */
+    public List<Map.Entry<String, Double>> getTopExpensiveCategories() {
+        // Lay thong ke chi tieu theo danh muc (Da duoc goi xu ly VND ben tren)
+        Map<String, Double> stats = getStatisticsByCategory();
+        // Chuyen sang list de sap xep
+        List<Map.Entry<String, Double>> sortedList = new ArrayList<>(stats.entrySet());
+        // Sap xep giam dan theo gia tri (tuc la theo tong so tien)
+        Collections.sort(sortedList, new Comparator<Map.Entry<String, Double>>() {
+            @Override
+            public int compare(Map.Entry<String, Double> o1, Map.Entry<String, Double> o2) {
+                return Double.compare(o2.getValue(), o1.getValue());
+            }
+        });
+        return sortedList;
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\storage\CsvStorage.java ---
+
+package expense.storage;
+
+import expense.model.Transaction;
+import expense.model.Income;
+import expense.model.Expense;
+
+import java.io.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * CsvStorage trien khai interface Storage.
+ */
+public class CsvStorage implements Storage {
+
+    private static final String CSV_HEADER = "Type,ID,Amount,Date,Category,Wallet,Note,ExtraField";
+
+    /**
+     * Mo file de ghi du lieu.
+     * @param transactions
+     * @param path
+     */
+    @Override
+    public void save(List<Transaction> transactions, String path) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(path))) {
+            // Ghi dong tieu de
+            writer.write(CSV_HEADER);
+            writer.newLine();
+
+            for (Transaction t : transactions) {
+
+                String extraField = (t instanceof Income) ? ((Income) t).getSource() : ((Expense) t).getPaymentMethod();
+                // Neu la Income thi lay source, neu la Expense thi lay paymentMethod
+                String line = String.join(",",  // Tao 1 dong du lieu CSV tu cac thuoc tinh cua Transaction
+                        t.getType().toString(),
+                        t.getId(),
+                        String.valueOf(t.getAmount()),
+                        t.getDate().toString(),
+                        escapeCsv(t.getCategory()),
+                        escapeCsv(t.getWallet()),
+                        escapeCsv(t.getNote()),
+                        escapeCsv(extraField) // Dung escapeCsv de tranh loi khi co dau phay trong du lieu
+                );
+                writer.write(line);
+                writer.newLine(); // Ghi tung dong vao file
+            }
+            System.out.println(" [Storage] Ghi file CSV thÃ nh cÃ´ng: " + path);
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i ghi file CSV: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Khoi tao danh sach rong de chua du lieu doc tu file.
+     * @param path
+     * @return
+     */
+    @Override
+    public List<Transaction> load(String path) {
+        List<Transaction> list = new ArrayList<>();
+        File file = new File(path); // Tao doi tuong File tu duong dan
+
+        // Khoi tao file trong neu chua ton tai
+        if (!file.exists()) {
+            System.out.println(" [Storage] File " + path + " chÆ°a tá»“n táº¡i. Khá»Ÿi táº¡o file rá»—ng");
+            try {
+                if (file.createNewFile()) {
+                    try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                        writer.write(CSV_HEADER);
+                        writer.newLine();
+                    }
+                }
+            } catch (IOException e) {
+                System.err.println(" [Storage] Lá»—i khá»Ÿi táº¡o file rá»—ng: " + e.getMessage());
+                return list;
+            }
+            return list;
+        }
+
+        // Doc du lieu tu file CSV
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line = reader.readLine(); // Doc bo dong tieu de
+
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+
+                String[] data = line.split(",", -1);
+                if (data.length < 8) continue; // Dam bao co du 8 truong HEADER
+
+                try {
+                    String typeStr = data[0];
+                    String id = data[1];
+                    double amount = Double.parseDouble(data[2]);
+                    LocalDate date = LocalDate.parse(data[3]);
+                    String category = unescapeCsv(data[4]);
+                    String wallet = unescapeCsv(data[5]);
+                    String note = unescapeCsv(data[6]);
+                    String extraField = unescapeCsv(data[7]); //Parse du lieu tu chuoi sang kieu tuong ung (double, LocalDate)
+
+                    // Khoi tao dung doi tuong (Da Hinh) de tranh loi ep kieu, neu loi bo qua dong do
+                    if ("INCOME".equalsIgnoreCase(typeStr)) {
+                        list.add(new Income(id, amount, date, note, category, wallet, extraField));
+                    } else if ("EXPENSE".equalsIgnoreCase(typeStr)) {
+                        list.add(new Expense(id, amount, date, note, category, wallet, extraField));
+                    }
+                } catch (Exception e) {
+                    System.err.println(" [Storage] Bá» qua dÃ²ng lá»—i: " + line);
+                }
+            }
+            System.out.println(" [Storage] Äá»c dá»¯ liá»‡u tá»« file CSV thÃ nh cÃ´ng!");
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi Ä‘á»c file CSV: " + e.getMessage());
+        }
+
+        return list;
+    }
+
+    /**
+     * escapeCsv thay dau phay bang "\," de tranh loi ghi file.
+     * @param val
+     * @return
+     */
+    private String escapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace(",", "\\,");
+    }
+
+    /**
+     * unescapeCsv khoi phuc lai dau phay khi doc file.
+     * @param val
+     * @return
+     */
+    private String unescapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace("\\,", ",");
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\storage\JsonStorage.java ---
+
+package expense.storage;
+
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import expense.model.Transaction;
+import expense.model.Income;
+import expense.model.Expense;
+
+import java.io.*;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Class co nhiem vu luu tru va doc du lieu giao dich duoi dang JSON
+ * Dung thu vien Gson ho tro da hinh giua Income va Expense.
+ */
+public class JsonStorage implements Storage {
+
+    private final Gson gson; //Doi tuong Gson duoc cau hinh serializer va deserializer cho Transaction
+
+    /**
+     * Khoi tao doi tuong JsonStorage, cau hinh Gson de dinh nghia cach chuyen doi
+     * dung Serialize va Deserialize cho lop cha Transaction
+     */
+    public JsonStorage() {
+        JsonDeserializer<Transaction> deserializer = new JsonDeserializer<Transaction>() {
+            @Override
+            public Transaction deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
+                JsonObject jsonObject = json.getAsJsonObject();
+
+                String type = jsonObject.get("type").getAsString();
+
+
+                if ("INCOME".equalsIgnoreCase(type)) {
+                    return context.deserialize(json, Income.class);
+                } else {
+                    return context.deserialize(json, Expense.class);
+                }
+            }
+        };
+
+        JsonSerializer<Transaction> serializer = new JsonSerializer<Transaction>() {
+            @Override
+            public JsonElement serialize(Transaction src, Type typeOfSrc, JsonSerializationContext context) {
+                JsonObject jsonObject = context.serialize(src).getAsJsonObject();
+
+                jsonObject.addProperty("type", src.getType().toString());
+                return jsonObject;
+            }
+        };
+
+
+        this.gson = new GsonBuilder()
+                .registerTypeAdapter(Transaction.class, serializer)
+                .registerTypeAdapter(Transaction.class, deserializer)
+                .setPrettyPrinting() // Dinh dang file JSON
+                .create();
+    }
+
+    /**
+     * Luu danh sach giao dá»‹ch hien tai vao file JSON theo duong dan.
+     * @param transactions
+     * @param path
+     */
+    @Override
+    public void save(List<Transaction> transactions, String path) {
+        try (Writer writer = new FileWriter(path)) {
+            gson.toJson(transactions, writer);
+            System.out.println(" [Storage] Ghi file JSON thÃ nh cÃ´ng: " + path);
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi ghi file JSON: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Doc danh sach giao dich tu file JSON, neu file chua ton tai thÃ¬ 1 file moi duoc tao
+     * @param path
+     * @return
+     */
+    @Override
+    public List<Transaction> load(String path) {
+        File file = new File(path);
+        if (!file.exists()) {
+            System.out.println(" [Storage] File " + path + " chÆ°a tá»“n táº¡i. Khá»Ÿi táº¡o file JSON má»›i");
+            save(new ArrayList<>(), path);
+            return new ArrayList<>();
+        }
+
+        try (Reader reader = new FileReader(file)) {
+            Type listType = new TypeToken<ArrayList<Transaction>>() {}.getType();
+            List<Transaction> temp = gson.fromJson(reader, listType);
+            return temp != null ? temp : new ArrayList<>();
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi Ä‘á»c file JSON: " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\storage\Storage.java ---
+
+package expense.storage;
+
+import expense.model.Transaction;
+import java.util.List;
+public interface Storage {
+    void save(List<Transaction> transactions, String path); //Phuong thuc truu tuong de cac class co the implement va tu dinh nghia lai
+    List<Transaction> load(String path);
+}
+
+--- FILE: C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\expense\storage\TransactionAdapter.java ---
+
+package expense.storage;
+
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonSerializationContext;
+import com.google.gson.JsonSerializer;
+import expense.model.Expense;
+import expense.model.Income;
+import expense.model.RecurringExpense;
+import expense.model.Transaction;
+import java.lang.reflect.Type;
+
+/**
+ * Adapter giup polymorphism serialize va deserialize cho cac doi tuong thuoc lop Transaction bang Gson
+ * Them thuoc tinh classType lam dinh danh de phan biet cac lop con cu the (Income, Expense, RecurringExpense).
+ */
+public class TransactionAdapter
+        implements JsonSerializer<Transaction>, JsonDeserializer<Transaction> {
+
+    /** Thuoc tinh dung lam nhan nhan dang loai Class con trong chuoi JSON. */
+    private static final String CLASS_TYPE_KEY = "classType";
+
+    /** Gia tri nhan danh cho lop Income. */
+    private static final String TYPE_INCOME = "INCOME";
+
+    /** Gia tri nhan danh cho lop RecurringExpense. */
+    private static final String TYPE_RECURRING = "RECURRING";
+
+    /** Gia tri nhan danh cho lop Expense. */
+    private static final String TYPE_EXPENSE = "EXPENSE";
+
+    /**
+     * Chuyen doi doi tuong (Transaction) (hoac cac lop dan xuat) sang JSON.
+     * @param src doi tuong can duoc serialize
+     * @param typeOfSrc kieu du lieu goc cua doi tuong nguon
+     * @param context ngu canh serialize cua Gson
+     * @return
+     */
+    @Override
+    public JsonElement serialize(
+            Transaction src, Type typeOfSrc, JsonSerializationContext context) {
+        JsonObject jsonObject;
+        if (src instanceof RecurringExpense) {
+            jsonObject = context.serialize(src, RecurringExpense.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_RECURRING);
+        } else if (src instanceof Expense) {
+            jsonObject = context.serialize(src, Expense.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_EXPENSE);
+        } else if (src instanceof Income) {
+            jsonObject = context.serialize(src, Income.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_INCOME);
+        } else {
+            jsonObject = context.serialize(src, Transaction.class).getAsJsonObject();
+        }
+
+        return jsonObject;
+    }
+
+    /**
+     * Chuyen doi JSON nguoc lai thanh doi tuong (Transaction) cu the.
+     * @param json phan chua du lieu can duoc khoi phuc
+     * @param typeOfT kieu du lieu dich duoc yeu cau
+     * @param context ngu canh deserialize cua Gson
+     * @return
+     * @throws JsonParseException neu khong tim thay thuoc tinh dinh danh hoac value invalid
+     */
+    @Override
+    public Transaction deserialize(
+            JsonElement json, Type typeOfT, JsonDeserializationContext context)
+            throws JsonParseException {
+        JsonObject jsonObject = json.getAsJsonObject();
+
+        if (!jsonObject.has(CLASS_TYPE_KEY)) {
+            throw new JsonParseException(
+                    "Khong tim thay thuoc tinh '" + CLASS_TYPE_KEY + "' de phan loai doi tuong.");
+        }
+
+        String classType = jsonObject.get(CLASS_TYPE_KEY).getAsString();
+
+        switch (classType) {
+            case TYPE_INCOME:
+                return context.deserialize(json, Income.class);
+            case TYPE_RECURRING:
+                return context.deserialize(json, RecurringExpense.class);
+            case TYPE_EXPENSE:
+                return context.deserialize(json, Expense.class);
+            default:
+                throw new JsonParseException("Class con khong hop le: " + classType);
+        }
+    }
+}

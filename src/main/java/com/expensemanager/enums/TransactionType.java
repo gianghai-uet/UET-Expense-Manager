@@ -1,4 +1,4 @@
-package expense.enums;
+package com.expensemanager.enums;
 
 public enum TransactionType {
     INCOME,

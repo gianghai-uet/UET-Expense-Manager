@@ -59,16 +59,15 @@ public class MainController {
                 return storage.load("transactions.csv");
             }
         };
-
-        // Xử lý khi đọc dữ liệu thành công
         loadDataTask.setOnSucceeded(event -> {
             loadingSpinner.setVisible(false);
 
-            // Lấy danh sách giao dịch vừa đọc được
             List<Transaction> loadedData = loadDataTask.getValue();
-            System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
 
-            // Mở màn hình Dashboard
+            // Đưa dữ liệu vừa đọc được vào Singleton
+            com.expensemanager.service.ExpenseManager.getInstance().setTransactions(loadedData);
+
+            System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
             loadView("/fxml/DashboardView.fxml");
         });
 
