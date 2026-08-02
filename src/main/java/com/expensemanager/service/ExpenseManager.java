@@ -4,6 +4,9 @@ import com.expensemanager.enums.TransactionType;
 import com.expensemanager.model.Transaction;
 import com.expensemanager.model.Wallet;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -56,8 +59,8 @@ public class ExpenseManager {
         validateData(t.getAmount(), t.getDate().toString(), currentBalance, isExpense);
 
         // TÍCH HỢP ISSUE 11: Gọi API Tỷ giá ở đây thay vì ở Model
-        double convertedVND = ExchangeRateService.convertToVND(t.getAmount(), t.getCurrency());
-        t.setAmountInVND(convertedVND);
+        // double convertedVND = ExchangeRateService.convertToVND(t.getAmount(), t.getCurrency());
+        // t.setAmountInVND(convertedVND);
 
         transactions.add(t);
         return true;
@@ -67,7 +70,7 @@ public class ExpenseManager {
         return transactions.remove(t);
     }
 
-    // --- LOGIC THỐNG KÊ (Đã dùng getAmountInVND) ---
+    // --- LOGIC THỐNG KÊ ---
     public Map<String, Double> getStatisticsByCategory() {
         Map<String, Double> res = new HashMap<>();
         for (Transaction t : transactions) {

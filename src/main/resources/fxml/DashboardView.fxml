@@ -1,77 +1,88 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.chart.PieChart?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-
-<VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" spacing="30.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
-   <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-   </padding>
-   <children>
-      <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="20.0">
-         <children>
-            <VBox fx:id="lblTotalIncome" alignment="CENTER" prefHeight="120.0" prefWidth="250.0" spacing="15.0" style="-fx-background-color: #2ecc71; -fx-background-radius: 10;">
-               <children>
-                  <Label text="TỔNG THU" textAlignment="CENTER" textFill="WHITE">
-                     <font>
-                        <Font name="System Bold" size="20.0" />
-                     </font>
-                  </Label>
-                  <Label text="0 VND">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                  </Label>
-               </children>
-            </VBox>
-            <VBox fx:id="lblTotalExpense" alignment="CENTER" prefHeight="120.0" prefWidth="250.0" spacing="15.0" style="-fx-background-color: #e74c3c; -fx-background-radius: 10;">
-               <children>
-                  <Label text="TỔNG CHI" textAlignment="CENTER" textFill="WHITE">
-                     <font>
-                        <Font name="System Bold" size="20.0" />
-                     </font>
-                  </Label>
-                  <Label text="0 VND">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                  </Label>
-               </children>
-            </VBox>
-            <VBox fx:id="lblBalance" alignment="CENTER" prefHeight="120.0" prefWidth="250.0" spacing="15.0" style="-fx-background-color: #3498db; -fx-background-radius: 10;">
-               <children>
-                  <Label text="SỐ DƯ HIỆN TẠI" textAlignment="CENTER" textFill="WHITE">
-                     <font>
-                        <Font name="System Bold" size="20.0" />
-                     </font>
-                  </Label>
-                  <Label text="0 VND">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                  </Label>
-               </children>
-            </VBox>
-         </children>
-      </HBox>
-      <HBox prefHeight="100.0" prefWidth="200.0" spacing="20.0" VBox.vgrow="ALWAYS">
-         <children>
-            <StackPane prefHeight="150.0" prefWidth="200.0" style="-fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-radius: 5;" HBox.hgrow="ALWAYS">
-               <children>
-                  <Label text="[ Khu vực Biểu đồ Tròn (Issue #9) ]" />
-               </children>
-            </StackPane>
-            <StackPane prefHeight="150.0" prefWidth="200.0" style="-fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-radius: 5;" HBox.hgrow="ALWAYS">
-               <children>
-                  <Label text="[ Khu vực Biểu đồ Cột (Issue #9) ]" />
-               </children>
-            </StackPane>
-         </children>
-      </HBox>
-   </children>
+<VBox minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="30.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.DashboardController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="20.0">
+            <children>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="TỔNG THU">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblTotalIncome" text="0 VND" textFill="#2ecc71">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="TỔNG CHI">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblTotalExpense" text="0 VND" textFill="#e74c3c">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="SỐ DƯ">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblBalance" text="0 VND" textFill="#3498db">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+        <HBox prefHeight="100.0" prefWidth="200.0" spacing="20.0" VBox.vgrow="ALWAYS">
+            <children>
+                <VBox prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <HBox.margin>
+                        <Insets />
+                    </HBox.margin>
+                    <children>
+                        <BarChart fx:id="barChartMonth" title="Biến động theo Tháng" VBox.vgrow="ALWAYS">
+                            <xAxis>
+                                <CategoryAxis side="BOTTOM" />
+                            </xAxis>
+                            <yAxis>
+                                <NumberAxis side="LEFT" />
+                            </yAxis>
+                        </BarChart>
+                    </children>
+                </VBox>
+                <VBox prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <PieChart fx:id="pieChartCategory" title="Cơ cấu Chi tiêu" VBox.vgrow="ALWAYS" />
+                    </children></VBox>
+            </children>
+        </HBox>
+    </children>
 </VBox>

@@ -2,59 +2,56 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
 
-
-<VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" spacing="20.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.TransactionController">
    <padding>
       <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
    </padding>
    <children>
-      <TableView fx:id="tableTransaction" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
-        <columns>
-          <TableColumn fx:id="colDate" prefWidth="75.0" text="Ngày" />
-          <TableColumn fx:id="colCategory" prefWidth="75.0" text="Danh mục" />
-            <TableColumn fx:id="colNote" prefWidth="75.0" text="Ghi chú" />
-            <TableColumn fx:id="colType" prefWidth="75.0" text="Loại" />
-            <TableColumn fx:id="colAmount" prefWidth="75.0" text="Số tiền" />
-        </columns>
-      </TableView>
-      <GridPane hgap="10.0" vgap="10.0">
-        <columnConstraints>
-          <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
-          <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
-        </columnConstraints>
-        <rowConstraints>
-          <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-          <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-          <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-        </rowConstraints>
-         <VBox.margin>
-            <Insets />
-         </VBox.margin>
+      <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
          <children>
-            <Label fx:id="txtAmount" text="Số tiền" />
-            <Label fx:id="dpDate" text="Ngày" GridPane.rowIndex="1" />
-            <Label fx:id="cbWallet" text="Ví" GridPane.rowIndex="2" />
-            <Label fx:id="cbCategory" text="Danh mục" GridPane.rowIndex="3" />
-            <Label fx:id="txtNote" text="Ghi chú" GridPane.rowIndex="4" />
+            <Label text="Danh sách Giao dịch" />
+            <TableView fx:id="tableTransactions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+              <columns>
+                <TableColumn prefWidth="75.0" text="C1" />
+                <TableColumn prefWidth="75.0" text="C2" />
+              </columns>
+            </TableView>
          </children>
-      </GridPane>
-      <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="15.0">
+      </VBox>
+      <VBox prefHeight="560.0" prefWidth="215.0" spacing="15.0" styleClass="modern-card">
          <children>
-            <Button fx:id="btnAdd" mnemonicParsing="false" text="[ Thêm ]" />
-            <Button fx:id="btnEdit" mnemonicParsing="false" text="[ Sửa ]" />
-            <Button fx:id="btnDelete" mnemonicParsing="false" text="[ Xóa ]" />
+            <Label alignment="CENTER" prefHeight="20.0" prefWidth="208.0" text="Thêm Giao dịch mới" textAlignment="CENTER">
+               <font>
+                  <Font name="System Bold" size="14.0" />
+               </font></Label>
+            <HBox prefHeight="27.0" prefWidth="313.0" spacing="5.0">
+               <children>
+                  <TextField fx:id="txtAmount" prefHeight="26.0" prefWidth="142.0" promptText="Ví dụ: 50000" />
+                  <Label prefHeight="34.0" prefWidth="26.0" text="VND" />
+               </children>
+            </HBox>
+            <DatePicker fx:id="dpDate" />
+            <ComboBox fx:id="cbType" prefWidth="150.0" />
+            <ComboBox fx:id="cbCategory" prefWidth="150.0" />
+            <TextField fx:id="tfNote" prefHeight="26.0" prefWidth="168.0" promptText="Nhập ghi chú (Không bắt buộc)..." VBox.vgrow="ALWAYS" />
+            <VBox prefHeight="200.0" prefWidth="100.0" spacing="20.0" VBox.vgrow="ALWAYS">
+               <children>
+                  <Button fx:id="btnAdd" mnemonicParsing="false" onAction="#handleAddTransaction" prefHeight="38.0" prefWidth="189.0" styleClass="action-button" text="[ Thêm ]" VBox.vgrow="ALWAYS" />
+                  <Button mnemonicParsing="false" prefHeight="38.0" prefWidth="191.0" styleClass="action-button" text="[ Sửa ]" />
+                  <Button mnemonicParsing="false" prefHeight="38.0" prefWidth="193.0" styleClass="action-button" text="[ Xóa ]" />
+               </children>
+            </VBox>
          </children>
-      </HBox>
+      </VBox>
    </children>
-</VBox>
+</HBox>
