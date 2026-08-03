@@ -13,45 +13,47 @@
 <?import javafx.scene.text.Font?>
 
 <HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.TransactionController">
-   <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-   </padding>
-   <children>
-      <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
-         <children>
-            <Label text="Danh sách Giao dịch" />
-            <TableView fx:id="tableTransactions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
-              <columns>
-                <TableColumn prefWidth="75.0" text="C1" />
-                <TableColumn prefWidth="75.0" text="C2" />
-              </columns>
-            </TableView>
-         </children>
-      </VBox>
-      <VBox prefHeight="560.0" prefWidth="215.0" spacing="15.0" styleClass="modern-card">
-         <children>
-            <Label alignment="CENTER" prefHeight="20.0" prefWidth="208.0" text="Thêm Giao dịch mới" textAlignment="CENTER">
-               <font>
-                  <Font name="System Bold" size="14.0" />
-               </font></Label>
-            <HBox prefHeight="27.0" prefWidth="313.0" spacing="5.0">
-               <children>
-                  <TextField fx:id="txtAmount" prefHeight="26.0" prefWidth="142.0" promptText="Ví dụ: 50000" />
-                  <Label prefHeight="34.0" prefWidth="26.0" text="VND" />
-               </children>
-            </HBox>
-            <DatePicker fx:id="dpDate" />
-            <ComboBox fx:id="cbType" prefWidth="150.0" />
-            <ComboBox fx:id="cbCategory" prefWidth="150.0" />
-            <TextField fx:id="tfNote" prefHeight="26.0" prefWidth="168.0" promptText="Nhập ghi chú (Không bắt buộc)..." VBox.vgrow="ALWAYS" />
-            <VBox prefHeight="200.0" prefWidth="100.0" spacing="20.0" VBox.vgrow="ALWAYS">
-               <children>
-                  <Button fx:id="btnAdd" mnemonicParsing="false" onAction="#handleAddTransaction" prefHeight="38.0" prefWidth="189.0" styleClass="action-button" text="[ Thêm ]" VBox.vgrow="ALWAYS" />
-                  <Button mnemonicParsing="false" prefHeight="38.0" prefWidth="191.0" styleClass="action-button" text="[ Sửa ]" />
-                  <Button mnemonicParsing="false" prefHeight="38.0" prefWidth="193.0" styleClass="action-button" text="[ Xóa ]" />
-               </children>
-            </VBox>
-         </children>
-      </VBox>
-   </children>
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <Label text="Danh sách Giao dịch">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TableView fx:id="tableTransactions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0" styleClass="modern-card">
+            <children>
+                <Label text="Thêm Giao dịch mới">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TextField fx:id="txtAmount" promptText="Số tiền (Ví dụ: 50000)" />
+                <DatePicker fx:id="dpDate" maxWidth="1.7976931348623157E308" />
+
+                <!-- BỔ SUNG Ô CHỌN VÍ THANH TOÁN TẠI ĐÂY -->
+                <ComboBox fx:id="cbWallet" maxWidth="1.7976931348623157E308" promptText="Chọn Ví thanh toán..." />
+
+                <ComboBox fx:id="cbType" maxWidth="1.7976931348623157E308" promptText="Chọn loại..." />
+                <ComboBox fx:id="cbCategory" maxWidth="1.7976931348623157E308" promptText="Chọn danh mục..." />
+                <TextField fx:id="tfNote" promptText="Nhập ghi chú (Không bắt buộc)..." />
+                <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="10.0">
+                    <children>
+                        <Button fx:id="btnAdd" mnemonicParsing="false" onAction="#handleAddTransaction" styleClass="action-button" text="[ Thêm ]" />
+                        <Button fx:id="btnEdit" mnemonicParsing="false" onAction="#handleEditTransaction" styleClass="action-button" text="[ Sửa ]" />
+                        <Button fx:id="btnDelete" mnemonicParsing="false" onAction="#handleDeleteTransaction" styleClass="action-button" text="[ Xóa ]" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
 </HBox>

@@ -21,6 +21,8 @@
             </VBox>
             <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="Tổng quan (Dashboard)" />
             <Button fx:id="btnTransaction" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="Quản lý Giao dịch" />
+             <Button fx:id="btnBudget" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Ngân sách" />
+             <Button fx:id="btnWallet" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Ví tiền" />
          </children>
       </VBox>
    </left>

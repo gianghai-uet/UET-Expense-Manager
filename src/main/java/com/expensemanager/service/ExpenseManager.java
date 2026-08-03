@@ -111,4 +111,48 @@ public class ExpenseManager {
         sortedList.sort((o1, o2) -> Double.compare(o2.getValue(), o1.getValue()));
         return sortedList;
     }
+    // ==========================================
+    // --- BỔ SUNG LOGIC CHO ISSUE 5: NGÂN SÁCH ---
+    // ==========================================
+    private List<com.expensemanager.model.Budget> budgets = new ArrayList<>();
+
+    public List<com.expensemanager.model.Budget> getBudgets() {
+        return budgets;
+    }
+
+    public void addBudget(com.expensemanager.model.Budget budget) throws Exception {
+        // Kiểm tra xem danh mục này đã có ngân sách chưa (Mỗi danh mục chỉ có 1 hạn mức)
+        for (com.expensemanager.model.Budget b : budgets) {
+            if (b.getCategory().equals(budget.getCategory())) {
+                throw new Exception("Danh mục này đã được thiết lập ngân sách! Vui lòng xóa hoặc sửa cái cũ.");
+            }
+        }
+        if (budget.getLimit() <= 0) {
+            throw new Exception("Hạn mức ngân sách phải lớn hơn 0!");
+        }
+        budgets.add(budget);
+    }
+
+    // Hàm tiện ích: Tính tổng số tiền ĐÃ CHI cho một danh mục cụ thể
+    public double getSpentAmountByCategory(String category) {
+        double totalSpent = 0;
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE && t.getCategory().equals(category)) {
+                totalSpent += t.getAmount();
+            }
+        }
+        return totalSpent;
+    }
+    // ==========================================
+    // --- BỔ SUNG LOGIC QUẢN LÝ VÍ (WALLET)  ---
+    // ==========================================
+    public void addWallet(Wallet wallet) throws Exception {
+        // Kiểm tra xem tên ví đã tồn tại chưa để tránh trùng lặp
+        for (Wallet w : wallets) {
+            if (w.getName().equalsIgnoreCase(wallet.getName())) {
+                throw new Exception("Tên ví này đã tồn tại! Vui lòng chọn tên khác.");
+            }
+        }
+        wallets.add(wallet);
+    }
 }
