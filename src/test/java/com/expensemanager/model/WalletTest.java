@@ -7,40 +7,40 @@ public class WalletTest {
 
     @Test
     public void testDepositCashWallet() {
-        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 1000000);
+        CashWallet wallet = new CashWallet("Ví tiền mặt", 1000000);
         wallet.deposit(500000);
         assertEquals(1500000, wallet.getBalance());
     }
 
     @Test
-    public void testWithdrawCashWalletSuccess() {
-        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 1000000);
-        boolean success = wallet.withdraw(300000);
-        assertTrue(success);
+    public void testWithdrawCashWalletSuccess() throws Exception {
+        CashWallet wallet = new CashWallet("Ví tiền mặt", 1000000);
+        wallet.withdraw(300000);
         assertEquals(700000, wallet.getBalance());
     }
 
     @Test
     public void testWithdrawCashWalletOverBalance() {
-        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 500000);
-        boolean success = wallet.withdraw(800000);
-        assertFalse(success);
-        assertEquals(500000, wallet.getBalance());
+        CashWallet wallet = new CashWallet("Ví tiền mặt", 500000);
+        Exception exception = assertThrows(Exception.class, () -> {
+            wallet.withdraw(800000);
+        });
+        assertEquals("Số dư trong ví tiền mặt không đủ để chi tiêu!", exception.getMessage());
     }
 
     @Test
-    public void testBankAccountFeeLogic() {
-        BankAccount bank = new BankAccount("2", "Tài khoản TPBank", 2000000, 11000);
-        boolean success = bank.withdraw(1000000);
-        assertTrue(success);
-        assertEquals(989000, bank.getBalance());
+    public void testBankAccountDeposit() {
+        BankAccount bank = new BankAccount("Tài khoản TPBank", 2000000);
+        bank.deposit(500000);
+        assertEquals(2500000, bank.getBalance());
     }
 
     @Test
-    public void testBankAccountInsufficientBalanceWithFee() {
-        BankAccount bank = new BankAccount("2", "Tài khoản TPBank", 1000000, 11000);
-        boolean success = bank.withdraw(1000000);
-        assertFalse(success);
+    public void testBankAccountInsufficientBalance() {
+        BankAccount bank = new BankAccount("Tài khoản TPBank", 1000000);
+        assertThrows(Exception.class, () -> {
+            bank.withdraw(1500000);
+        });
         assertEquals(1000000, bank.getBalance());
     }
 }

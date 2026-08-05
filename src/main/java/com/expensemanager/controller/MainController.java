@@ -2,6 +2,7 @@ package com.expensemanager.controller;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 
 import javafx.fxml.FXML;
@@ -40,7 +41,13 @@ public class MainController {
     @FXML
     private Button btnBudget;
 
-    // Ánh xạ vòng xoay loading từ Scene Builder
+    @FXML
+    private Button btnCategory;
+
+    // Ánh xạ nút Quản lý Mục tiêu từ FXML
+    @FXML
+    private Button btnSavingGoal;
+
     @FXML
     private ProgressIndicator loadingSpinner;
 
@@ -60,16 +67,16 @@ public class MainController {
         Task<List<Transaction>> loadDataTask = new Task<>() {
             @Override
             protected List<Transaction> call() throws Exception {
-                // 1. Khởi tạo công cụ đọc file của Issue 2
                 CsvStorage storage = new CsvStorage();
 
-                // 2. CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
+                // CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
                 Thread.sleep(1500);
 
-                // 3. Thực thi đọc file thật trong luồng ngầm
+                // Thực thi đọc file thật trong luồng ngầm
                 return storage.load("transactions.csv");
             }
         };
+
         loadDataTask.setOnSucceeded(event -> {
             loadingSpinner.setVisible(false);
 
@@ -96,7 +103,7 @@ public class MainController {
 
         // Khởi chạy luồng ngầm
         Thread backgroundThread = new Thread(loadDataTask);
-        backgroundThread.setDaemon(true); // Để luồng tự tắt khi đóng ứng dụng
+        backgroundThread.setDaemon(true);
         backgroundThread.start();
 
 
@@ -120,6 +127,14 @@ public class MainController {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Ví");
             loadView("/fxml/WalletView.fxml");
         });
+
+        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
+
+        // Bắt sự kiện cho nút Mục tiêu tiết kiệm (Issue 13)
+        btnSavingGoal.setOnAction(event -> {
+            System.out.println("Console log: Chuyển sang màn hình Quản lý Mục tiêu");
+            loadView("/fxml/SavingGoalView.fxml");
+        });
     }
 
     /**
@@ -127,8 +142,16 @@ public class MainController {
      */
     public void checkAndShowBillReminders() {
         ExpenseManager manager = ExpenseManager.getInstance();
-        if (manager != null && manager.getRecurringExpenses() != null) {
-            List<RecurringExpense> recurringList = manager.getRecurringExpenses();
+        if (manager != null && manager.getTransactions() != null) {
+
+            // Tự lọc ra danh sách RecurringExpense từ danh sách Transaction tổng
+            List<RecurringExpense> recurringList = new ArrayList<>();
+            for (Transaction t : manager.getTransactions()) {
+                if (t instanceof RecurringExpense) {
+                    recurringList.add((RecurringExpense) t);
+                }
+            }
+
             List<String> reminders = billReminderService.getUpcomingReminders(recurringList, 5);
 
             if (!reminders.isEmpty()) {
@@ -148,7 +171,6 @@ public class MainController {
 
     /**
      * Hàm tiện ích để nạp một file FXML và nhúng nó vào vùng contentArea ở giữa.
-     * @param fxmlPath Đường dẫn tới file FXML trong thư mục resources.
      */
     private void loadView(String fxmlPath) {
         try {

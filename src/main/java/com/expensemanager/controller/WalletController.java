@@ -30,12 +30,10 @@ public class WalletController {
     }
 
     private void setupTableColumns() {
-        // Cột Tên ví
         TableColumn<Wallet, String> colName = new TableColumn<>("Tên ví");
         colName.setCellValueFactory(new PropertyValueFactory<>("name"));
         colName.setPrefWidth(150);
 
-        // Cột Loại ví (Kiểm tra xem lớp con là loại nào để hiển thị chữ tương ứng)
         TableColumn<Wallet, String> colType = new TableColumn<>("Loại ví");
         colType.setCellValueFactory(cellData -> {
             Wallet w = cellData.getValue();
@@ -45,7 +43,6 @@ public class WalletController {
         });
         colType.setPrefWidth(120);
 
-        // Cột Số dư
         TableColumn<Wallet, String> colBalance = new TableColumn<>("Số dư khả dụng");
         colBalance.setCellValueFactory(cellData ->
                 new SimpleStringProperty(String.format("%,.0f VND", cellData.getValue().getBalance()))
@@ -68,12 +65,20 @@ public class WalletController {
             if (name.isEmpty()) throw new Exception("Tên ví không được để trống!");
 
             double balance = Double.parseDouble(txtBalance.getText());
-            if (balance < 0) throw new Exception("Số dư ban đầu không được âm!");
+
+            // ==========================================================
+            // LOGIC PHÒNG THỦ (DEFENSIVE PROGRAMMING): CHẶN TRÀN SỐ
+            // ==========================================================
+            if (balance < 0) {
+                throw new Exception("Số dư ban đầu không được âm!");
+            }
+            if (balance > 25_000_000_000_000_000.0) {
+                throw new Exception("Số dư quá lớn! Hệ thống chỉ hỗ trợ tối đa 25 Triệu Tỷ VND (25,000,000,000,000,000).");
+            }
 
             String type = cbType.getValue();
             Wallet newWallet;
 
-            // Ứng dụng ĐA HÌNH (Polymorphism): Khởi tạo lớp con dựa trên lựa chọn
             if ("Tiền mặt".equals(type)) {
                 newWallet = new CashWallet(name, balance);
             } else {
@@ -95,7 +100,7 @@ public class WalletController {
         } catch (NumberFormatException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Lỗi");
-            alert.setContentText("Số dư phải là một số hợp lệ!");
+            alert.setContentText("Số dư phải là một số hợp lệ (Không chứa chữ cái hoặc ký tự đặc biệt)!");
             alert.showAndWait();
         } catch (Exception e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
