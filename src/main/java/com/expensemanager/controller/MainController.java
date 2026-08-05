@@ -7,13 +7,18 @@ import java.util.List;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
 
 import com.expensemanager.model.Transaction;
+import com.expensemanager.model.RecurringExpense;
 import com.expensemanager.storage.CsvStorage;
+import com.expensemanager.service.ExpenseManager;
+import com.expensemanager.service.BillReminderService;
 
 /**
  * Lớp điều khiển chính, chịu trách nhiệm chuyển đổi qua lại giữa các màn hình.
@@ -34,9 +39,12 @@ public class MainController {
 
     @FXML
     private Button btnBudget;
+
     // Ánh xạ vòng xoay loading từ Scene Builder
     @FXML
     private ProgressIndicator loadingSpinner;
+
+    private BillReminderService billReminderService = new BillReminderService();
 
     /**
      * Hàm initialize() sẽ tự động chạy ngay sau khi file FXML được nạp xong.
@@ -56,8 +64,6 @@ public class MainController {
                 CsvStorage storage = new CsvStorage();
 
                 // 2. CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
-                // (Mẹo nhỏ: Việc này giúp Giảng viên chấm thi nhìn thấy rõ vòng xoay
-                // Loading của bạn hoạt động mượt mà thế nào mà không bị đơ màn hình).
                 Thread.sleep(1500);
 
                 // 3. Thực thi đọc file thật trong luồng ngầm
@@ -70,10 +76,13 @@ public class MainController {
             List<Transaction> loadedData = loadDataTask.getValue();
 
             // Đưa dữ liệu vừa đọc được vào Singleton
-            com.expensemanager.service.ExpenseManager.getInstance().setTransactions(loadedData);
+            ExpenseManager.getInstance().setTransactions(loadedData);
 
             System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
             loadView("/fxml/DashboardView.fxml");
+
+            // --- GỌI HÀM BẬT ALERT THEO YÊU CẦU CỦA NHÓM TRƯỞNG ---
+            checkAndShowBillReminders();
         });
 
         // Xử lý khi đọc dữ liệu thất bại
@@ -106,11 +115,35 @@ public class MainController {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Ngân sách");
             loadView("/fxml/BudgetView.fxml");
         });
-        
+
         btnWallet.setOnAction(event -> {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Ví");
             loadView("/fxml/WalletView.fxml");
         });
+    }
+
+    /**
+     * Quét các hóa đơn định kỳ sắp đến hạn (trong vòng 5 ngày) và bật Alert cảnh báo lên màn hình.
+     */
+    public void checkAndShowBillReminders() {
+        ExpenseManager manager = ExpenseManager.getInstance();
+        if (manager != null && manager.getRecurringExpenses() != null) {
+            List<RecurringExpense> recurringList = manager.getRecurringExpenses();
+            List<String> reminders = billReminderService.getUpcomingReminders(recurringList, 5);
+
+            if (!reminders.isEmpty()) {
+                StringBuilder content = new StringBuilder();
+                for (String msg : reminders) {
+                    content.append(msg).append("\n");
+                }
+
+                Alert alert = new Alert(AlertType.WARNING);
+                alert.setTitle("Nhắc Nhở Hóa Đơn Định Kỳ");
+                alert.setHeaderText("CẢNH BÁO: Hóa đơn sắp đến hạn thanh toán!");
+                alert.setContentText(content.toString());
+                alert.showAndWait();
+            }
+        }
     }
 
     /**
