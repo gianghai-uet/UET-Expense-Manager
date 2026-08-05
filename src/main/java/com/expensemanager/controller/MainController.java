@@ -21,6 +21,9 @@ import com.expensemanager.storage.CsvStorage;
 public class MainController {
 
     @FXML
+    private Button btnWallet;
+
+    @FXML
     private Button btnDashboard;
 
     @FXML
@@ -29,6 +32,8 @@ public class MainController {
     @FXML
     private StackPane contentArea;
 
+    @FXML
+    private Button btnBudget;
     // Ánh xạ vòng xoay loading từ Scene Builder
     @FXML
     private ProgressIndicator loadingSpinner;
@@ -95,6 +100,16 @@ public class MainController {
         btnTransaction.setOnAction(event -> {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Giao dịch");
             loadView("/fxml/TransactionView.fxml");
+        });
+
+        btnBudget.setOnAction( event -> {
+            System.out.println("Console log: Chuyển sang màn hình Quản lý Ngân sách");
+            loadView("/fxml/BudgetView.fxml");
+        });
+        
+        btnWallet.setOnAction(event -> {
+            System.out.println("Console log: Chuyển sang màn hình Quản lý Ví");
+            loadView("/fxml/WalletView.fxml");
         });
     }
 
