@@ -34,6 +34,11 @@ public class SavingGoalController {
     public void initialize() {
         dpDeadline.setValue(LocalDate.now().plusMonths(1));
 
+        // ==========================================
+        // KHÓA NHẬP TAY ĐỂ TRÁNH LỖI FORMAT NGÀY THÁNG
+        // ==========================================
+        dpDeadline.setEditable(false);
+
         setupTableColumns();
         loadData();
     }
@@ -55,9 +60,7 @@ public class SavingGoalController {
         );
         colCurrent.setPrefWidth(120);
 
-        // ========================================================
-        // YÊU CẦU 3: HIỂN THỊ THANH TIẾN TRÌNH (PROGRESS BAR)
-        // ========================================================
+        // HIỂN THỊ THANH TIẾN TRÌNH (PROGRESS BAR)
         TableColumn<SavingGoal, Double> colProgress = new TableColumn<>("Tiến độ");
         colProgress.setCellValueFactory(new PropertyValueFactory<>("progressPercentage"));
         colProgress.setPrefWidth(150);
