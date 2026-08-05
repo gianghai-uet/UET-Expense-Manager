@@ -1,34 +1,46 @@
 package com.expensemanager.model;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class WalletTest {
-    private Wallet wallet;
 
-    @BeforeEach
-    void setUp() {
-        wallet = new Wallet("W1", "Ví chính", 1000.0);
+    @Test
+    public void testDepositCashWallet() {
+        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 1000000);
+        wallet.deposit(500000);
+        assertEquals(1500000, wallet.getBalance());
     }
 
     @Test
-    void testDeposit() {
-        wallet.deposit(500.0);
-        assertEquals(1500.0, wallet.getBalance());
+    public void testWithdrawCashWalletSuccess() {
+        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 1000000);
+        boolean success = wallet.withdraw(300000);
+        assertTrue(success);
+        assertEquals(700000, wallet.getBalance());
     }
 
     @Test
-    void testWithdrawSuccess() {
-        boolean result = wallet.withdraw(300.0);
-        assertTrue(result);
-        assertEquals(700.0, wallet.getBalance());
+    public void testWithdrawCashWalletOverBalance() {
+        CashWallet wallet = new CashWallet("1", "Ví tiền mặt", 500000);
+        boolean success = wallet.withdraw(800000);
+        assertFalse(success);
+        assertEquals(500000, wallet.getBalance());
     }
 
     @Test
-    void testWithdrawFailed() {
-        boolean result = wallet.withdraw(1500.0);
-        assertFalse(result);
-        assertEquals(1000.0, wallet.getBalance());
+    public void testBankAccountFeeLogic() {
+        BankAccount bank = new BankAccount("2", "Tài khoản TPBank", 2000000, 11000);
+        boolean success = bank.withdraw(1000000);
+        assertTrue(success);
+        assertEquals(989000, bank.getBalance());
+    }
+
+    @Test
+    public void testBankAccountInsufficientBalanceWithFee() {
+        BankAccount bank = new BankAccount("2", "Tài khoản TPBank", 1000000, 11000);
+        boolean success = bank.withdraw(1000000);
+        assertFalse(success);
+        assertEquals(1000000, bank.getBalance());
     }
 }
