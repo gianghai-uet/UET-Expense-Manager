@@ -35,6 +35,10 @@ public class MainController {
     @FXML
     private Button btnBudget;
     // Ánh xạ vòng xoay loading từ Scene Builder
+
+    @FXML
+    private Button btnCategory;
+
     @FXML
     private ProgressIndicator loadingSpinner;
 
@@ -106,11 +110,13 @@ public class MainController {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Ngân sách");
             loadView("/fxml/BudgetView.fxml");
         });
-        
+
         btnWallet.setOnAction(event -> {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Ví");
             loadView("/fxml/WalletView.fxml");
         });
+
+        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
     }
 
     /**

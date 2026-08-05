@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
@@ -19,11 +20,17 @@
     <children>
         <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
             <children>
-                <Label text="Danh sách Giao dịch">
-                    <font>
-                        <Font name="System Bold" size="18.0" />
-                    </font>
-                </Label>
+                <HBox alignment="CENTER_LEFT" spacing="15.0">
+                    <children>
+                        <Label text="Danh sách Giao dịch" minWidth="-Infinity">
+                            <font>
+                                <Font name="System Bold" size="18.0" />
+                            </font>
+                        </Label>
+                        <TextField fx:id="txtSearch" promptText="🔍 Tìm danh mục, ghi chú, số tiền, ngày..." style="-fx-background-radius: 10;" HBox.hgrow="ALWAYS" />
+                    </children>
+                </HBox>
+
                 <TableView fx:id="tableTransactions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
                     <columns>
                     </columns>
@@ -37,15 +44,23 @@
                         <Font name="System Bold" size="18.0" />
                     </font>
                 </Label>
-                <TextField fx:id="txtAmount" promptText="Số tiền (Ví dụ: 50000)" />
+
+                <HBox spacing="10.0">
+                    <children>
+                        <TextField fx:id="txtAmount" promptText="Số tiền (Ví dụ: 50000)" HBox.hgrow="ALWAYS" />
+                        <ComboBox fx:id="cbCurrency" prefWidth="90.0" promptText="VND" />
+                    </children>
+                </HBox>
+
                 <DatePicker fx:id="dpDate" maxWidth="1.7976931348623157E308" />
-
-                <!-- BỔ SUNG Ô CHỌN VÍ THANH TOÁN TẠI ĐÂY -->
                 <ComboBox fx:id="cbWallet" maxWidth="1.7976931348623157E308" promptText="Chọn Ví thanh toán..." />
-
                 <ComboBox fx:id="cbType" maxWidth="1.7976931348623157E308" promptText="Chọn loại..." />
                 <ComboBox fx:id="cbCategory" maxWidth="1.7976931348623157E308" promptText="Chọn danh mục..." />
                 <TextField fx:id="tfNote" promptText="Nhập ghi chú (Không bắt buộc)..." />
+
+                <!-- BỔ SUNG CHECKBOX GIAO DỊCH ĐỊNH KỲ -->
+                <CheckBox fx:id="chkRecurring" mnemonicParsing="false" text="Lặp lại hằng tháng (Tiền nhà, Internet...)" textFill="#555555" />
+
                 <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="10.0">
                     <children>
                         <Button fx:id="btnAdd" mnemonicParsing="false" onAction="#handleAddTransaction" styleClass="action-button" text="[ Thêm ]" />
