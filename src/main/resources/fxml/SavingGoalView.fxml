@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox spacing="10" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.expensemanager.controller.SavingGoalController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label text="Mục tiêu tiết kiệm" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+
+    <HBox spacing="10">
+        <TextField fx:id="goalNameField" promptText="Tên mục tiêu"/>
+        <TextField fx:id="targetAmountField" promptText="Số tiền cần đạt"/>
+        <Button text="Tạo mục tiêu" onAction="#handleCreateGoal"/>
+    </HBox>
+
+    <ListView fx:id="goalListView"/>
+</VBox>
