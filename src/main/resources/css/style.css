@@ -1,3 +1,6 @@
+/* ========================================= */
+/* CSS TRANG ĐIỂM CHO MÀN HÌNH LOGIN         */
+/* ========================================= */
 .login-container {
     -fx-background-color: #f4f6f8;
 }
@@ -41,4 +44,124 @@
 .error-label {
     -fx-text-fill: #e74c3c;
     -fx-font-size: 12px;
+}
+
+/* ========================================= */
+/* CSS TRANG ĐIỂM CHO GIAO DIỆN CHÍNH        */
+/* ========================================= */
+.main-bg {
+    -fx-background-color: #F4F7FE;
+}
+
+.sidebar {
+    -fx-background-color: #FFFFFF;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.05), 10, 0, 2, 0);
+}
+
+.modern-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 20px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.05), 15, 0, 0, 5);
+    -fx-padding: 20px;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #A3AED0; 
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 15 10 20;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: #F4F7FE;
+    -fx-text-fill: #2B3674; 
+    -fx-background-radius: 10px;
+}
+
+.nav-button-active {
+    -fx-background-color: #4318FF; 
+    -fx-text-fill: #FFFFFF;
+    -fx-background-radius: 10px;
+}
+
+.table-view {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: transparent;
+}
+
+.table-view .column-header {
+    -fx-background-color: #F4F7FE; 
+    -fx-border-color: transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #A3AED0; 
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #E2E8F0 transparent; 
+    -fx-cell-size: 45px; 
+}
+
+.table-row-cell:hover {
+    -fx-background-color: #F4F7FE; 
+}
+
+.action-button {
+    -fx-background-color: #4318FF; 
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10px;
+    -fx-padding: 10 20 10 20;
+    -fx-cursor: hand;
+}
+
+.action-button:hover {
+    -fx-background-color: #2B3674; 
+}
+
+/* ========================================= */
+/* CSS TRANG ĐIỂM CHO BIỂU ĐỒ (ISSUE #9)     */
+/* ========================================= */
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.chart-legend {
+    -fx-background-color: transparent;
+    -fx-padding: 10px;
+}
+
+.chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}
+
+.chart-horizontal-grid-lines {
+    -fx-stroke: #e4e4e4;
+    -fx-stroke-dash-array: 4 4;
+}
+
+.axis-label, .axis {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-text-fill: #555555;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #E3EFFF; 
+    -fx-border-color: transparent transparent #A3AED0 transparent;
+}
+
+.table-row-cell:selected .text {
+    -fx-fill: #2B3674;
+    -fx-font-weight: bold;
 }

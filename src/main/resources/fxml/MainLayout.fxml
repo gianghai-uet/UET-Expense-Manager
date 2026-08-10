@@ -1,24 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.MainController">
-   <left>
-      <VBox prefHeight="200.0" prefWidth="220.0" style="-fx-background-color: #2c3e50;" BorderPane.alignment="CENTER">
-         <children>
-            <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="Tổng quan (Dashboard)" />
-            <Button fx:id="btnTransaction" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="Quản lý Giao dịch" />
-         </children>
-      </VBox>
-   </left>
-   <center>
-      <StackPane fx:id="contentArea" prefHeight="150.0" prefWidth="769.0" style="-fx-background-color: #ecf0f1;" BorderPane.alignment="CENTER">
-         <children>
-            <ProgressIndicator fx:id="loadingSpinner" progress="0.0" />
-         </children></StackPane>
-   </center>
+<BorderPane prefHeight="600.0" prefWidth="900.0" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.MainController">
+    <left>
+        <VBox prefHeight="200.0" prefWidth="220.0" styleClass="sidebar" stylesheets="@../css/style.css" BorderPane.alignment="CENTER">
+            <children>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
+                    <children>
+                        <ImageView fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
+                        <Label text="Giàng A Hải" />
+                        <Label style="-fx-border-color: #A3AED0;" text="Trưởng nhóm UET" />
+                    </children>
+                </VBox>
+                <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Tổng quan (Dashboard)" />
+                <Button fx:id="btnTransaction" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Giao dịch" />
+                <Button fx:id="btnBudget" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Ngân sách" />
+                <Button fx:id="btnWallet" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Ví tiền" />
+                <Button fx:id="btnCategory" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Danh mục" />
+
+                <!-- BỔ SUNG NÚT QUẢN LÝ MỤC TIÊU (ISSUE 13) -->
+                <Button fx:id="btnSavingGoal" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quản lý Mục tiêu" />
+            </children>
+        </VBox>
+    </left>
+    <center>
+        <StackPane fx:id="contentArea" prefHeight="150.0" prefWidth="769.0" styleClass="main-bg" BorderPane.alignment="CENTER">
+            <children>
+                <ProgressIndicator fx:id="loadingSpinner" progress="0.0" />
+            </children></StackPane>
+    </center>
 </BorderPane>

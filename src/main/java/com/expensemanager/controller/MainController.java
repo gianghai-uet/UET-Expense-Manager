@@ -2,20 +2,25 @@ package com.expensemanager.controller;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
 
 import com.expensemanager.model.Transaction;
+import com.expensemanager.model.RecurringExpense;
 import com.expensemanager.storage.SecureCsvStorage;
 import com.expensemanager.storage.Storage;
 import com.expensemanager.service.ExpenseManager;
+import com.expensemanager.service.BillReminderService;
 
 /**
  * Lớp điều khiển chính, chịu trách nhiệm chuyển đổi qua lại giữa các màn hình.
@@ -24,12 +29,18 @@ public class MainController {
 
     @FXML private Button btnDashboard;
     @FXML private Button btnTransaction;
+    @FXML private Button btnWallet;
+    @FXML private Button btnBudget;
+    @FXML private Button btnCategory;
+    @FXML private Button btnSavingGoal;
+    
     @FXML private StackPane contentArea;
     @FXML private ProgressIndicator loadingSpinner;
 
     private String currentUser;
     private String currentPassword;
     private Storage secureStorage;
+    private BillReminderService billReminderService = new BillReminderService();
 
     /**
      * Hàm initialize() sẽ tự động chạy ngay sau khi file FXML được nạp xong.
@@ -37,17 +48,12 @@ public class MainController {
     @FXML
     public void initialize() {
         // --- GẮN SỰ KIỆN CHO CÁC NÚT BẤM MENU ---
-        btnDashboard.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Dashboard");
-            loadView("/fxml/DashboardView.fxml");
-        });
-
-        btnTransaction.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Quản lý Giao dịch");
-            loadView("/fxml/TransactionView.fxml");
-        });
-
-        // Không đọc dữ liệu ở đây nữa, vì lúc này chưa nhận được username từ màn hình đăng nhập
+        btnDashboard.setOnAction(event -> loadView("/fxml/DashboardView.fxml"));
+        btnTransaction.setOnAction(event -> loadView("/fxml/TransactionView.fxml"));
+        btnBudget.setOnAction(event -> loadView("/fxml/BudgetView.fxml"));
+        btnWallet.setOnAction(event -> loadView("/fxml/WalletView.fxml"));
+        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
+        btnSavingGoal.setOnAction(event -> loadView("/fxml/SavingGoalView.fxml"));
     }
 
     /**
@@ -59,44 +65,33 @@ public class MainController {
 
         System.out.println("Đang nạp dữ liệu bảo mật cho user: " + username);
 
-        // --- BẮT ĐẦU LUỒNG NGẦM ĐỌC DỮ LIỆU ĐA NGƯỜI DÙNG (KẾT HỢP ISSUE 6 & ISSUE 15) ---
+        // --- BẮT ĐẦU LUỒNG NGẦM ĐỌC DỮ LIỆU ĐA NGƯỜI DÙNG ---
         loadingSpinner.setVisible(true);
 
         Task<List<Transaction>> loadDataTask = new Task<>() {
             @Override
             protected List<Transaction> call() throws Exception {
-                // 1. Tạo đường dẫn file riêng cho user này
                 String filePath = "data/" + username + "_transactions.csv";
-
-                // 2. Khởi tạo công cụ đọc file bảo mật bằng mật khẩu người dùng
                 secureStorage = new SecureCsvStorage(password);
-
-                // 3. CỐ TÌNH làm chậm 1.5 giây để mô phỏng (Giữ nguyên của Issue 6)
-                Thread.sleep(1500);
-
-                // 4. Giải mã và nạp file
+                Thread.sleep(1500); // Mô phỏng tải dữ liệu
                 return secureStorage.load(filePath);
             }
         };
 
-        // Khi đọc thành công
         loadDataTask.setOnSucceeded(event -> {
             loadingSpinner.setVisible(false);
             List<Transaction> loadedData = loadDataTask.getValue();
 
-            // Đưa dữ liệu vừa đọc được vào hệ thống trung tâm
             ExpenseManager.getInstance().setTransactions(loadedData);
 
-            // LƯU Ý: Nếu ExpenseManager của bạn có hàm setStorage, hãy mở comment dòng dưới để lưu file bảo mật sau này
-            // ExpenseManager.getInstance().setStorage(secureStorage);
-
             System.out.println("Console log: Tải và giải mã xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
-
-            // Nạp xong dữ liệu mới mở màn hình Dashboard
+            
             loadView("/fxml/DashboardView.fxml");
+            
+            // --- GỌI HÀM BẬT ALERT THEO YÊU CẦU CỦA NHÓM TRƯỞNG ---
+            checkAndShowBillReminders();
         });
 
-        // Khi đọc thất bại (Sai mật khẩu, file hỏng)
         loadDataTask.setOnFailed(event -> {
             loadingSpinner.setVisible(false);
             System.err.println("Console log: Lỗi giải mã ngầm! Mật khẩu sai hoặc file hỏng.");
@@ -105,10 +100,40 @@ public class MainController {
             }
         });
 
-        // Khởi chạy luồng ngầm
         Thread backgroundThread = new Thread(loadDataTask);
         backgroundThread.setDaemon(true);
         backgroundThread.start();
+    }
+
+    /**
+     * Quét các hóa đơn định kỳ sắp đến hạn và bật Alert cảnh báo lên màn hình.
+     */
+    public void checkAndShowBillReminders() {
+        ExpenseManager manager = ExpenseManager.getInstance();
+        if (manager != null && manager.getTransactions() != null) {
+
+            List<RecurringExpense> recurringList = new ArrayList<>();
+            for (Transaction t : manager.getTransactions()) {
+                if (t instanceof RecurringExpense) {
+                    recurringList.add((RecurringExpense) t);
+                }
+            }
+
+            List<String> reminders = billReminderService.getUpcomingReminders(recurringList, 5);
+
+            if (!reminders.isEmpty()) {
+                StringBuilder content = new StringBuilder();
+                for (String msg : reminders) {
+                    content.append(msg).append("\n");
+                }
+
+                Alert alert = new Alert(AlertType.WARNING);
+                alert.setTitle("Nhắc Nhở Hóa Đơn Định Kỳ");
+                alert.setHeaderText("CẢNH BÁO: Hóa đơn sắp đến hạn thanh toán!");
+                alert.setContentText(content.toString());
+                alert.showAndWait();
+            }
+        }
     }
 
     /**
@@ -123,12 +148,8 @@ public class MainController {
             }
 
             Parent view = FXMLLoader.load(fxmlLocation);
-
-            // Xóa màn hình cũ và đè màn hình mới lên
             contentArea.getChildren().clear();
             contentArea.getChildren().add(view);
-
-            // Phải thêm lại loadingSpinner vào để nó luôn nằm trên cùng (không bị đè mất)
             contentArea.getChildren().add(loadingSpinner);
 
         } catch (IOException e) {
