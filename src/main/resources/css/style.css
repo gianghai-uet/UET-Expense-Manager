@@ -1,15 +1,63 @@
-/* Màu nền chính cho toàn bộ khu vực giữa (Màu xám xanh cực nhạt giúp nổi bật thẻ trắng) */
+/* ========================================= */
+/* CSS TRANG ĐIỂM CHO MÀN HÌNH LOGIN         */
+/* ========================================= */
+.login-container {
+    -fx-background-color: #f4f6f8;
+}
+
+.login-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c3e50;
+}
+
+.rounded-input {
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-color: #dcdde1;
+    -fx-padding: 8px;
+    -fx-font-size: 14px;
+}
+
+.btn-primary {
+    -fx-background-color: #3498db;
+    -fx-text-fill: white;
+    -fx-background-radius: 20px;
+    -fx-padding: 8px 20px;
+    -fx-cursor: hand;
+}
+.btn-primary:hover {
+    -fx-background-color: #2980b9;
+}
+
+.btn-secondary {
+    -fx-background-color: #ecf0f1;
+    -fx-text-fill: #2c3e50;
+    -fx-background-radius: 20px;
+    -fx-padding: 8px 20px;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover {
+    -fx-background-color: #bdc3c7;
+}
+
+.error-label {
+    -fx-text-fill: #e74c3c;
+    -fx-font-size: 12px;
+}
+
+/* ========================================= */
+/* CSS TRANG ĐIỂM CHO GIAO DIỆN CHÍNH        */
+/* ========================================= */
 .main-bg {
     -fx-background-color: #F4F7FE;
 }
 
-/* Thanh điều hướng bên trái: Trắng tinh, có đổ bóng nhẹ sang phải để phân cách */
 .sidebar {
     -fx-background-color: #FFFFFF;
     -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.05), 10, 0, 2, 0);
 }
 
-/* Thẻ nổi (Modern Card): Bo góc 20px, nền trắng, đổ bóng mờ bồng bềnh */
 .modern-card {
     -fx-background-color: #FFFFFF;
     -fx-background-radius: 20px;
@@ -17,10 +65,9 @@
     -fx-padding: 20px;
 }
 
-/* Nút bấm trên thanh điều hướng: Trong suốt, đổi màu nền khi rê chuột (Hover) */
 .nav-button {
     -fx-background-color: transparent;
-    -fx-text-fill: #A3AED0; /* Màu chữ xám nhạt mặc định */
+    -fx-text-fill: #A3AED0; 
     -fx-font-size: 14px;
     -fx-font-weight: bold;
     -fx-alignment: CENTER_LEFT;
@@ -30,53 +77,48 @@
 
 .nav-button:hover {
     -fx-background-color: #F4F7FE;
-    -fx-text-fill: #2B3674; /* Chữ đậm lên khi rê chuột */
+    -fx-text-fill: #2B3674; 
     -fx-background-radius: 10px;
 }
 
-/* Nút bấm đang được chọn (Active) */
 .nav-button-active {
-    -fx-background-color: #4318FF; /* Màu xanh tím nổi bật */
+    -fx-background-color: #4318FF; 
     -fx-text-fill: #FFFFFF;
     -fx-background-radius: 10px;
 }
 
-/* --- LỘT XÁC BẢNG DỮ LIỆU (TABLEVIEW) --- */
 .table-view {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
 }
 
-/* Thanh tiêu đề của bảng */
 .table-view .column-header-background {
     -fx-background-color: transparent;
 }
 
 .table-view .column-header {
-    -fx-background-color: #F4F7FE; /* Nền xám nhạt cho tiêu đề */
+    -fx-background-color: #F4F7FE; 
     -fx-border-color: transparent;
 }
 
 .table-view .column-header .label {
-    -fx-text-fill: #A3AED0; /* Chữ xám */
+    -fx-text-fill: #A3AED0; 
     -fx-font-weight: bold;
     -fx-alignment: CENTER_LEFT;
 }
 
-/* Các hàng dữ liệu */
 .table-row-cell {
     -fx-background-color: transparent;
-    -fx-border-color: transparent transparent #E2E8F0 transparent; /* Chỉ giữ lại vạch kẻ mờ ở đáy mỗi hàng */
-    -fx-cell-size: 45px; /* Tăng chiều cao hàng cho thoáng mắt */
+    -fx-border-color: transparent transparent #E2E8F0 transparent; 
+    -fx-cell-size: 45px; 
 }
 
 .table-row-cell:hover {
-    -fx-background-color: #F4F7FE; /* Đổi màu nhẹ khi rê chuột vào hàng */
+    -fx-background-color: #F4F7FE; 
 }
 
-/* --- NÚT BẤM HÀNH ĐỘNG (ACTION BUTTONS) --- */
 .action-button {
-    -fx-background-color: #4318FF; /* Xanh tím */
+    -fx-background-color: #4318FF; 
     -fx-text-fill: white;
     -fx-font-weight: bold;
     -fx-background-radius: 10px;
@@ -85,48 +127,40 @@
 }
 
 .action-button:hover {
-    -fx-background-color: #2B3674; /* Tối màu đi một chút khi hover */
+    -fx-background-color: #2B3674; 
 }
 
 /* ========================================= */
 /* CSS TRANG ĐIỂM CHO BIỂU ĐỒ (ISSUE #9)     */
 /* ========================================= */
-
-/* 1. Tàng hình lớp nền xám phía sau các cột/miếng bánh để lộ nền trắng của modern-card */
 .chart-plot-background {
     -fx-background-color: transparent;
 }
 
-/* 2. Xóa viền và nền của khu vực chú thích (Legend) ở dưới đáy biểu đồ */
 .chart-legend {
     -fx-background-color: transparent;
     -fx-padding: 10px;
 }
 
-/* 3. Tắt luôn các vạch kẻ dọc của BarChart cho gọn mắt */
 .chart-vertical-grid-lines {
     -fx-stroke: transparent;
 }
 
-/* 4. Biến vạch kẻ ngang của BarChart thành các nét đứt mờ ảo, tinh tế hơn */
 .chart-horizontal-grid-lines {
     -fx-stroke: #e4e4e4;
     -fx-stroke-dash-array: 4 4;
 }
 
-/* 5. Tùy chỉnh nhẹ font chữ của các nhãn trục X, trục Y */
 .axis-label, .axis {
     -fx-font-family: "Segoe UI", Arial, sans-serif;
     -fx-text-fill: #555555;
 }
 
-/* --- SỬA LỖI TÀNG HÌNH KHI CHỌN HÀNG TABLEVIEW --- */
 .table-row-cell:selected {
-    -fx-background-color: #E3EFFF; /* Màu nền xanh lam siêu nhẹ */
+    -fx-background-color: #E3EFFF; 
     -fx-border-color: transparent transparent #A3AED0 transparent;
 }
 
-/* Ép chữ bên trong hàng đang chọn phải giữ màu đậm, không bị biến thành màu trắng */
 .table-row-cell:selected .text {
     -fx-fill: #2B3674;
     -fx-font-weight: bold;
