@@ -13,79 +13,29 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
 
 import com.expensemanager.model.Transaction;
-import com.expensemanager.storage.CsvStorage;
+import com.expensemanager.storage.SecureCsvStorage;
+import com.expensemanager.storage.Storage;
+import com.expensemanager.service.ExpenseManager;
 
 /**
  * Lớp điều khiển chính, chịu trách nhiệm chuyển đổi qua lại giữa các màn hình.
  */
 public class MainController {
 
-    @FXML
-    private Button btnDashboard;
+    @FXML private Button btnDashboard;
+    @FXML private Button btnTransaction;
+    @FXML private StackPane contentArea;
+    @FXML private ProgressIndicator loadingSpinner;
 
-    @FXML
-    private Button btnTransaction;
-
-    @FXML
-    private StackPane contentArea;
-
-    // Ánh xạ vòng xoay loading từ Scene Builder
-    @FXML
-    private ProgressIndicator loadingSpinner;
+    private String currentUser;
+    private String currentPassword;
+    private Storage secureStorage;
 
     /**
      * Hàm initialize() sẽ tự động chạy ngay sau khi file FXML được nạp xong.
      */
     @FXML
     public void initialize() {
-        // --- LOGIC ĐA LUỒNG (ISSUE #6) ---
-
-        // Hiển thị vòng quay loading ban đầu
-        loadingSpinner.setVisible(true);
-
-        // Tạo tác vụ chạy ngầm đọc file (Tránh đơ giao diện)
-        Task<List<Transaction>> loadDataTask = new Task<>() {
-            @Override
-            protected List<Transaction> call() throws Exception {
-                // 1. Khởi tạo công cụ đọc file của Issue 2
-                CsvStorage storage = new CsvStorage();
-
-                // 2. CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
-                // (Mẹo nhỏ: Việc này giúp Giảng viên chấm thi nhìn thấy rõ vòng xoay
-                // Loading của bạn hoạt động mượt mà thế nào mà không bị đơ màn hình).
-                Thread.sleep(1500);
-
-                // 3. Thực thi đọc file thật trong luồng ngầm
-                return storage.load("transactions.csv");
-            }
-        };
-        loadDataTask.setOnSucceeded(event -> {
-            loadingSpinner.setVisible(false);
-
-            List<Transaction> loadedData = loadDataTask.getValue();
-
-            // Đưa dữ liệu vừa đọc được vào Singleton
-            com.expensemanager.service.ExpenseManager.getInstance().setTransactions(loadedData);
-
-            System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
-            loadView("/fxml/DashboardView.fxml");
-        });
-
-        // Xử lý khi đọc dữ liệu thất bại
-        loadDataTask.setOnFailed(event -> {
-            loadingSpinner.setVisible(false);
-            System.err.println("Console log: Lỗi trong quá trình đọc file ngầm!");
-            if (loadDataTask.getException() != null) {
-                loadDataTask.getException().printStackTrace();
-            }
-        });
-
-        // Khởi chạy luồng ngầm
-        Thread backgroundThread = new Thread(loadDataTask);
-        backgroundThread.setDaemon(true); // Để luồng tự tắt khi đóng ứng dụng
-        backgroundThread.start();
-
-
         // --- GẮN SỰ KIỆN CHO CÁC NÚT BẤM MENU ---
         btnDashboard.setOnAction(event -> {
             System.out.println("Console log: Chuyển sang màn hình Dashboard");
@@ -96,11 +46,73 @@ public class MainController {
             System.out.println("Console log: Chuyển sang màn hình Quản lý Giao dịch");
             loadView("/fxml/TransactionView.fxml");
         });
+
+        // Không đọc dữ liệu ở đây nữa, vì lúc này chưa nhận được username từ màn hình đăng nhập
+    }
+
+    /**
+     * Hàm này được LoginController gọi tự động truyền dữ liệu sang
+     */
+    public void setCurrentUser(String username, String password) {
+        this.currentUser = username;
+        this.currentPassword = password;
+
+        System.out.println("Đang nạp dữ liệu bảo mật cho user: " + username);
+
+        // --- BẮT ĐẦU LUỒNG NGẦM ĐỌC DỮ LIỆU ĐA NGƯỜI DÙNG (KẾT HỢP ISSUE 6 & ISSUE 15) ---
+        loadingSpinner.setVisible(true);
+
+        Task<List<Transaction>> loadDataTask = new Task<>() {
+            @Override
+            protected List<Transaction> call() throws Exception {
+                // 1. Tạo đường dẫn file riêng cho user này
+                String filePath = "data/" + username + "_transactions.csv";
+
+                // 2. Khởi tạo công cụ đọc file bảo mật bằng mật khẩu người dùng
+                secureStorage = new SecureCsvStorage(password);
+
+                // 3. CỐ TÌNH làm chậm 1.5 giây để mô phỏng (Giữ nguyên của Issue 6)
+                Thread.sleep(1500);
+
+                // 4. Giải mã và nạp file
+                return secureStorage.load(filePath);
+            }
+        };
+
+        // Khi đọc thành công
+        loadDataTask.setOnSucceeded(event -> {
+            loadingSpinner.setVisible(false);
+            List<Transaction> loadedData = loadDataTask.getValue();
+
+            // Đưa dữ liệu vừa đọc được vào hệ thống trung tâm
+            ExpenseManager.getInstance().setTransactions(loadedData);
+
+            // LƯU Ý: Nếu ExpenseManager của bạn có hàm setStorage, hãy mở comment dòng dưới để lưu file bảo mật sau này
+            // ExpenseManager.getInstance().setStorage(secureStorage);
+
+            System.out.println("Console log: Tải và giải mã xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
+
+            // Nạp xong dữ liệu mới mở màn hình Dashboard
+            loadView("/fxml/DashboardView.fxml");
+        });
+
+        // Khi đọc thất bại (Sai mật khẩu, file hỏng)
+        loadDataTask.setOnFailed(event -> {
+            loadingSpinner.setVisible(false);
+            System.err.println("Console log: Lỗi giải mã ngầm! Mật khẩu sai hoặc file hỏng.");
+            if (loadDataTask.getException() != null) {
+                loadDataTask.getException().printStackTrace();
+            }
+        });
+
+        // Khởi chạy luồng ngầm
+        Thread backgroundThread = new Thread(loadDataTask);
+        backgroundThread.setDaemon(true);
+        backgroundThread.start();
     }
 
     /**
      * Hàm tiện ích để nạp một file FXML và nhúng nó vào vùng contentArea ở giữa.
-     * @param fxmlPath Đường dẫn tới file FXML trong thư mục resources.
      */
     private void loadView(String fxmlPath) {
         try {

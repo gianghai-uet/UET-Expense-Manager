@@ -47,18 +47,17 @@ public class LoginController {
 
     private void openMainApp(String username, String password) {
         try {
-            URL fxmlLocation = getClass().getResource("/fxml/MainLayout.fxml");
+            URL fxmlLocation = getClass().getResource("/fxml/DashboardView.fxml");
             FXMLLoader loader = new FXMLLoader(fxmlLocation);
             Parent root = loader.load();
 
-            // Truyền username/password cho MainController để load đúng file dữ liệu riêng
-            // (cần thêm phương thức setCurrentUser trong MainController)
-            // MainController controller = loader.getController();
-            // controller.setCurrentUser(username, password);
+            // Truyền username và password sang MainController
+            MainController controller = loader.getController();
+            controller.setCurrentUser(username, password);
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
             stage.setScene(new Scene(root));
-            stage.setTitle("Expense Manager");
+            stage.setTitle("Quản Lý Chi Tiêu - " + username); // Đổi tiêu đề app theo tên user
         } catch (Exception e) {
             errorLabel.setText("Lỗi khi mở ứng dụng chính.");
             e.printStackTrace();
