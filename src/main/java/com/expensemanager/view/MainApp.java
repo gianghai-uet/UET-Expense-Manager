@@ -14,7 +14,7 @@ public class MainApp extends Application {
 
     @Override
     public void start(Stage primaryStage) throws Exception {
-        Parent root = FXMLLoader.load(getClass().getResource("/fxml/MainLayout.fxml"));
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/LoginView.fxml"));
         Scene scene = new Scene(root, 1000, 700);
         primaryStage.setTitle("Phần Mềm Quản Lý Chi Tiêu (Expense Manager)");
         primaryStage.setScene(scene);
