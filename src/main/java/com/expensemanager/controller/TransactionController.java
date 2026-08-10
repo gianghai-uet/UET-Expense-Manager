@@ -91,6 +91,17 @@ public class TransactionController {
             cbWallet.getSelectionModel().selectFirst();
         }
 
+        // ==========================================
+        // BỘ LỌC CHỐNG SPAM: Giới hạn 100 ký tự cho Ghi chú (Thêm mới)
+        // ==========================================
+        if (tfNote != null) {
+            tfNote.textProperty().addListener((observable, oldValue, newValue) -> {
+                if (newValue != null && newValue.length() > 100) {
+                    tfNote.setText(oldValue);
+                }
+            });
+        }
+
         setupTableColumns();
         loadTableData();
     }
@@ -311,6 +322,16 @@ public class TransactionController {
         TextField editAmount = new TextField(String.format("%.0f", selected.getAmount()));
         DatePicker editDate = new DatePicker(selected.getDate());
         TextField editNote = new TextField(selected.getNote());
+
+        // ==========================================
+        // BỘ LỌC CHỐNG SPAM: Giới hạn 100 ký tự cho Ghi chú (Chỉnh sửa)
+        // ==========================================
+        editNote.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                editNote.setText(oldValue);
+            }
+        });
+
         editDate.setEditable(false);
 
         grid.add(new Label("Số tiền mới (VND):"), 0, 0);

@@ -25,6 +25,12 @@ public class WalletController {
         cbType.getItems().addAll("Tiền mặt", "Tài khoản Ngân hàng");
         cbType.getSelectionModel().selectFirst();
 
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue);
+            }
+        });
+
         setupTableColumns();
         loadTableData();
     }
