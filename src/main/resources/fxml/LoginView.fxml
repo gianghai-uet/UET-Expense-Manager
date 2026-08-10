@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox spacing="15" alignment="CENTER" styleClass="login-container"
+      stylesheets="/css/style.css"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.expensemanager.controller.LoginController">
+    <padding>
+        <Insets top="40" right="40" bottom="40" left="40"/>
+    </padding>
+
+    <Label text="Đăng nhập" styleClass="login-title"/>
+
+    <TextField fx:id="usernameField" promptText="Tên đăng nhập" styleClass="rounded-input"/>
+    <PasswordField fx:id="passwordField" promptText="Mật khẩu" styleClass="rounded-input"/>
+
+    <Label fx:id="errorLabel" styleClass="error-label"/>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="Đăng nhập" onAction="#handleLogin" styleClass="btn-primary"/>
+        <Button text="Đăng ký" onAction="#handleRegister" styleClass="btn-secondary"/>
+    </HBox>
+</VBox>

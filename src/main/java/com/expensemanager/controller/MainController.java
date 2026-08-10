@@ -17,7 +17,8 @@ import javafx.concurrent.Task;
 
 import com.expensemanager.model.Transaction;
 import com.expensemanager.model.RecurringExpense;
-import com.expensemanager.storage.CsvStorage;
+import com.expensemanager.storage.SecureCsvStorage;
+import com.expensemanager.storage.Storage;
 import com.expensemanager.service.ExpenseManager;
 import com.expensemanager.service.BillReminderService;
 
@@ -26,31 +27,19 @@ import com.expensemanager.service.BillReminderService;
  */
 public class MainController {
 
-    @FXML
-    private Button btnWallet;
+    @FXML private Button btnDashboard;
+    @FXML private Button btnTransaction;
+    @FXML private Button btnWallet;
+    @FXML private Button btnBudget;
+    @FXML private Button btnCategory;
+    @FXML private Button btnSavingGoal;
+    
+    @FXML private StackPane contentArea;
+    @FXML private ProgressIndicator loadingSpinner;
 
-    @FXML
-    private Button btnDashboard;
-
-    @FXML
-    private Button btnTransaction;
-
-    @FXML
-    private StackPane contentArea;
-
-    @FXML
-    private Button btnBudget;
-
-    @FXML
-    private Button btnCategory;
-
-    // Ánh xạ nút Quản lý Mục tiêu từ FXML
-    @FXML
-    private Button btnSavingGoal;
-
-    @FXML
-    private ProgressIndicator loadingSpinner;
-
+    private String currentUser;
+    private String currentPassword;
+    private Storage secureStorage;
     private BillReminderService billReminderService = new BillReminderService();
 
     /**
@@ -58,93 +47,71 @@ public class MainController {
      */
     @FXML
     public void initialize() {
-        // --- LOGIC ĐA LUỒNG (ISSUE #6) ---
+        // --- GẮN SỰ KIỆN CHO CÁC NÚT BẤM MENU ---
+        btnDashboard.setOnAction(event -> loadView("/fxml/DashboardView.fxml"));
+        btnTransaction.setOnAction(event -> loadView("/fxml/TransactionView.fxml"));
+        btnBudget.setOnAction(event -> loadView("/fxml/BudgetView.fxml"));
+        btnWallet.setOnAction(event -> loadView("/fxml/WalletView.fxml"));
+        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
+        btnSavingGoal.setOnAction(event -> loadView("/fxml/SavingGoalView.fxml"));
+    }
 
-        // Hiển thị vòng quay loading ban đầu
+    /**
+     * Hàm này được LoginController gọi tự động truyền dữ liệu sang
+     */
+    public void setCurrentUser(String username, String password) {
+        this.currentUser = username;
+        this.currentPassword = password;
+
+        System.out.println("Đang nạp dữ liệu bảo mật cho user: " + username);
+
+        // --- BẮT ĐẦU LUỒNG NGẦM ĐỌC DỮ LIỆU ĐA NGƯỜI DÙNG ---
         loadingSpinner.setVisible(true);
 
-        // Tạo tác vụ chạy ngầm đọc file (Tránh đơ giao diện)
         Task<List<Transaction>> loadDataTask = new Task<>() {
             @Override
             protected List<Transaction> call() throws Exception {
-                CsvStorage storage = new CsvStorage();
-
-                // CỐ TÌNH làm chậm 1.5 giây để mô phỏng "Đọc file 10.000 dòng"
-                Thread.sleep(1500);
-
-                // Thực thi đọc file thật trong luồng ngầm
-                return storage.load("transactions.csv");
+                String filePath = "data/" + username + "_transactions.csv";
+                secureStorage = new SecureCsvStorage(password);
+                Thread.sleep(1500); // Mô phỏng tải dữ liệu
+                return secureStorage.load(filePath);
             }
         };
 
         loadDataTask.setOnSucceeded(event -> {
             loadingSpinner.setVisible(false);
-
             List<Transaction> loadedData = loadDataTask.getValue();
 
-            // Đưa dữ liệu vừa đọc được vào Singleton
             ExpenseManager.getInstance().setTransactions(loadedData);
 
-            System.out.println("Console log: Tải xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
+            System.out.println("Console log: Tải và giải mã xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
+            
             loadView("/fxml/DashboardView.fxml");
-
+            
             // --- GỌI HÀM BẬT ALERT THEO YÊU CẦU CỦA NHÓM TRƯỞNG ---
             checkAndShowBillReminders();
         });
 
-        // Xử lý khi đọc dữ liệu thất bại
         loadDataTask.setOnFailed(event -> {
             loadingSpinner.setVisible(false);
-            System.err.println("Console log: Lỗi trong quá trình đọc file ngầm!");
+            System.err.println("Console log: Lỗi giải mã ngầm! Mật khẩu sai hoặc file hỏng.");
             if (loadDataTask.getException() != null) {
                 loadDataTask.getException().printStackTrace();
             }
         });
 
-        // Khởi chạy luồng ngầm
         Thread backgroundThread = new Thread(loadDataTask);
         backgroundThread.setDaemon(true);
         backgroundThread.start();
-
-
-        // --- GẮN SỰ KIỆN CHO CÁC NÚT BẤM MENU ---
-        btnDashboard.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Dashboard");
-            loadView("/fxml/DashboardView.fxml");
-        });
-
-        btnTransaction.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Quản lý Giao dịch");
-            loadView("/fxml/TransactionView.fxml");
-        });
-
-        btnBudget.setOnAction( event -> {
-            System.out.println("Console log: Chuyển sang màn hình Quản lý Ngân sách");
-            loadView("/fxml/BudgetView.fxml");
-        });
-
-        btnWallet.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Quản lý Ví");
-            loadView("/fxml/WalletView.fxml");
-        });
-
-        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
-
-        // Bắt sự kiện cho nút Mục tiêu tiết kiệm (Issue 13)
-        btnSavingGoal.setOnAction(event -> {
-            System.out.println("Console log: Chuyển sang màn hình Quản lý Mục tiêu");
-            loadView("/fxml/SavingGoalView.fxml");
-        });
     }
 
     /**
-     * Quét các hóa đơn định kỳ sắp đến hạn (trong vòng 5 ngày) và bật Alert cảnh báo lên màn hình.
+     * Quét các hóa đơn định kỳ sắp đến hạn và bật Alert cảnh báo lên màn hình.
      */
     public void checkAndShowBillReminders() {
         ExpenseManager manager = ExpenseManager.getInstance();
         if (manager != null && manager.getTransactions() != null) {
 
-            // Tự lọc ra danh sách RecurringExpense từ danh sách Transaction tổng
             List<RecurringExpense> recurringList = new ArrayList<>();
             for (Transaction t : manager.getTransactions()) {
                 if (t instanceof RecurringExpense) {
@@ -181,12 +148,8 @@ public class MainController {
             }
 
             Parent view = FXMLLoader.load(fxmlLocation);
-
-            // Xóa màn hình cũ và đè màn hình mới lên
             contentArea.getChildren().clear();
             contentArea.getChildren().add(view);
-
-            // Phải thêm lại loadingSpinner vào để nó luôn nằm trên cùng (không bị đè mất)
             contentArea.getChildren().add(loadingSpinner);
 
         } catch (IOException e) {
