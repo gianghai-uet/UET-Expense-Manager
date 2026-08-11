@@ -144,6 +144,12 @@ public class CategoryController {
         cbType.getItems().addAll("Thu", "Chi");
         cbType.getSelectionModel().select("Chi");
 
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue); // Náº¿u vÆ°á»£t quÃ¡ 100, Ã©p quay vá» giÃ¡ trá»‹ cÅ©
+            }
+        });
+
         setupTableColumns();
         loadTableData();
     }
@@ -274,6 +280,9 @@ public class DashboardController {
     @FXML private Label lblTotalExpense;
     @FXML private Label lblBalance;
 
+    @FXML private javafx.scene.layout.VBox vboxTopCategories;
+    @FXML private Label lblMinExpense;
+
     @FXML
     public void initialize() {
         loadChartData();
@@ -327,52 +336,122 @@ public class DashboardController {
 
         // Äáº©y cáº£ 2 nhÃ³m dá»¯ liá»‡u vÃ o biá»ƒu Ä‘á»“
         barChartMonth.getData().addAll(seriesIncome, seriesExpense);
+
+        // ==========================================================
+        // 4. Äá»” Dá»® LIá»†U THá»NG KÃŠ NÃ‚NG CAO LÃŠN GIAO DIá»†N
+        // ==========================================================
+
+        // A. Xá»­ lÃ½ Khoáº£n chi nhá» nháº¥t (Äá»•i sang mÃ u Xanh lÃ¡ cÃ¢y)
+        Transaction minExpense = manager.getMinExpense();
+        if (minExpense != null) {
+            lblMinExpense.setText(String.format("%,.0f VND\n", minExpense.getAmount())
+                    + "(" + minExpense.getCategory() + ")");
+            // Ã‰p mÃ u chá»¯ thÃ nh xanh lÃ¡ (Success Green)
+            lblMinExpense.setStyle("-fx-text-fill: #2ecc71;");
+        } else {
+            lblMinExpense.setText("ChÆ°a cÃ³ dá»¯ liá»‡u");
+            lblMinExpense.setStyle("-fx-text-fill: #95a5a6;"); // MÃ u xÃ¡m náº¿u trá»‘ng
+        }
+
+        // B. Xá»­ lÃ½ Top Danh má»¥c tá»‘n kÃ©m (ThÃªm Huy chÆ°Æ¡ng vÃ  MÃ u sáº¯c)
+        if (vboxTopCategories != null) {
+            vboxTopCategories.getChildren().clear(); // XÃ³a dá»¯ liá»‡u cÅ©
+            int rank = 1;
+            for (Map.Entry<String, Double> entry : manager.getTopExpensiveCategories()) {
+                if (rank > 3) break; // Chá»‰ láº¥y Top 3
+
+                String icon = "";
+                String colorCode = "";
+
+                // Gáº¯n icon vÃ  mÃ£ mÃ u tÃ¹y theo thá»© háº¡ng
+                if (rank == 1) {
+                    icon = "ðŸ¥‡ ";
+                    colorCode = "#F39C12"; // MÃ u VÃ ng Gold
+                } else if (rank == 2) {
+                    icon = "ðŸ¥ˆ ";
+                    colorCode = "#7F8C8D"; // MÃ u Báº¡c Silver
+                } else if (rank == 3) {
+                    icon = "ðŸ¥‰ ";
+                    colorCode = "#D35400"; // MÃ u Äá»“ng Bronze
+                }
+
+                Label lbl = new Label(icon + "Top " + rank + ": " + entry.getKey() + " - " + String.format("%,.0f VND", entry.getValue()));
+
+                // Äá»‹nh dáº¡ng phÃ´ng chá»¯ Ä‘áº­m vÃ  Ã©p mÃ u tÆ°Æ¡ng á»©ng
+                lbl.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + colorCode + ";");
+
+                vboxTopCategories.getChildren().add(lbl);
+                rank++;
+            }
+            if (rank == 1) { // Náº¿u chÆ°a cÃ³ giao dá»‹ch nÃ o
+                vboxTopCategories.getChildren().add(new Label("ChÆ°a cÃ³ dá»¯ liá»‡u chi tiÃªu"));
+            }
+        }
     }
+
     // ==========================================================
-    // --- Bá»” SUNG LOGIC XUáº¤T BÃO CÃO RA FILE EXCEL (CSV)     ---
+    // --- NÃ‚NG Cáº¤P XUáº¤T BÃO CÃO EXCEL CHUáº¨N Äáº¸P (CÃ“ MÃ€U Sáº®C) ---
     // ==========================================================
     @FXML
     public void handleExportExcel() {
-        // 1. Má»Ÿ cá»­a sá»• cho ngÆ°á»i dÃ¹ng chá»n nÆ¡i lÆ°u file
         javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-        fileChooser.setTitle("LÆ°u bÃ¡o cÃ¡o giao dá»‹ch (Excel/CSV)");
-        fileChooser.setInitialFileName("BaoCaoChiTieu.csv");
-        fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel / CSV Files (*.csv)", "*.csv"));
+        fileChooser.setTitle("LÆ°u bÃ¡o cÃ¡o giao dá»‹ch (Excel)");
+        // Äá»•i Ä‘uÃ´i máº·c Ä‘á»‹nh sang .xls Ä‘á»ƒ Excel nháº­n diá»‡n cáº¥u trÃºc
+        fileChooser.setInitialFileName("BaoCaoChiTieu.xls");
+        fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel Files (*.xls)", "*.xls"));
 
         java.io.File file = fileChooser.showSaveDialog(null);
 
         if (file != null) {
-            // 2. Thuáº­t toÃ¡n ghi file vá»›i Ä‘á»‹nh dáº¡ng UTF-8 BOM Ä‘á»ƒ Excel khÃ´ng bá»‹ lá»—i tiáº¿ng Viá»‡t
             try (java.io.PrintWriter writer = new java.io.PrintWriter(
                     new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
 
-                // KÃ½ tá»± BOM (Byte Order Mark) bÃ¡o cho Excel biáº¿t Ä‘Ã¢y lÃ  file UTF-8
-                writer.write('\ufeff');
+                // Sá»­ dá»¥ng "Tuyá»‡t chiÃªu" xuáº¥t HTML Table Ä‘á»ƒ Excel tá»± Ä‘á»™ng chia cá»™t vÃ  nháº­n diá»‡n mÃ u sáº¯c
+                writer.println("<html><head><meta charset=\"UTF-8\"></head><body>");
+                writer.println("<table border='1' style='border-collapse: collapse; font-family: Arial, sans-serif;'>");
 
-                // Ghi dÃ²ng TiÃªu Ä‘á» (Header) cá»§a báº£ng
-                writer.println("NgÃ y,Danh má»¥c,Sá»‘ tiá»n (VND),Nguá»“n tiá»n,Loáº¡i,Ghi chÃº");
+                // TiÃªu Ä‘á» báº£ng: Äá»• mÃ u ná»n xanh tÃ­m giá»‘ng giao diá»‡n, chá»¯ tráº¯ng in Ä‘áº­m
+                writer.println("<tr style='background-color: #4318FF; color: white; font-weight: bold; text-align: center;'>");
+                writer.println("<th style='padding: 10px;'>NgÃ y</th>");
+                writer.println("<th style='padding: 10px;'>Danh má»¥c</th>");
+                writer.println("<th style='padding: 10px;'>Sá»‘ tiá»n (VND)</th>");
+                writer.println("<th style='padding: 10px;'>Nguá»“n tiá»n</th>");
+                writer.println("<th style='padding: 10px;'>Loáº¡i</th>");
+                writer.println("<th style='padding: 10px;'>Ghi chÃº</th>");
+                writer.println("</tr>");
 
-                // Láº¥y toÃ n bá»™ dá»¯ liá»‡u giao dá»‹ch tá»« há»‡ thá»‘ng vÃ  ghi tá»«ng dÃ²ng
+                // QuÃ©t dá»¯ liá»‡u tá»« Bá»™ nÃ£o vÃ  Ä‘á»• vÃ o tá»«ng Ã´ (Cell)
                 for (com.expensemanager.model.Transaction t : com.expensemanager.service.ExpenseManager.getInstance().getTransactions()) {
                     String date = t.getDate().toString();
-                    String category = escapeCSV(t.getCategory());
+                    String category = t.getCategory();
 
-                    // Format sá»‘ tiá»n khÃ´ng cÃ³ dáº¥u pháº©y tháº­p phÃ¢n Ä‘á»ƒ Excel dá»… cá»™ng trá»«
-                    String amount = String.format("%.0f", t.getAmount());
+                    // Format sá»‘ tiá»n cÃ³ dáº¥u pháº©y phÃ¢n cÃ¡ch hÃ ng nghÃ¬n (VD: 1,221,000) cho dá»… nhÃ¬n
+                    String amount = String.format("%,.0f", t.getAmount());
 
-                    String wallet = escapeCSV(t.getWallet());
+                    String wallet = t.getWallet();
                     String type = t.getType() == com.expensemanager.enums.TransactionType.INCOME ? "Thu" : "Chi";
-                    String note = escapeCSV(t.getNote());
+                    String note = t.getNote() != null ? t.getNote() : "";
 
-                    // Ná»‘i cÃ¡c cá»™t báº±ng dáº¥u pháº©y vÃ  xuá»‘ng dÃ²ng
-                    writer.printf("%s,%s,%s,%s,%s,%s\n", date, category, amount, wallet, type, note);
+                    // Táº¡o mÃ u chá»¯ Xanh/Äá» cho cá»™t Loáº¡i giá»‘ng há»‡t giao diá»‡n
+                    String typeColor = t.getType() == com.expensemanager.enums.TransactionType.INCOME ? "#2ecc71" : "#e74c3c";
+
+                    // Ghi tá»«ng dÃ²ng dá»¯ liá»‡u
+                    writer.println("<tr>");
+                    writer.printf("<td style='padding: 5px; text-align: center;'>%s</td>", date);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", category);
+                    writer.printf("<td style='padding: 5px; font-weight: bold; text-align: right;'>%s</td>", amount);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", wallet);
+                    writer.printf("<td style='padding: 5px; color: %s; font-weight: bold; text-align: center;'>%s</td>", typeColor, type);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", note);
+                    writer.println("</tr>");
                 }
 
-                // ThÃ´ng bÃ¡o thÃ nh cÃ´ng
+                writer.println("</table></body></html>");
+
                 javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
                 alert.setTitle("ThÃ nh cÃ´ng");
                 alert.setHeaderText(null);
-                alert.setContentText("ÄÃ£ xuáº¥t bÃ¡o cÃ¡o thÃ nh cÃ´ng ra file:\n" + file.getAbsolutePath());
+                alert.setContentText("ÄÃ£ xuáº¥t bÃ¡o cÃ¡o Excel thÃ nh cÃ´ng ra file:\n" + file.getAbsolutePath());
                 alert.showAndWait();
 
             } catch (Exception e) {
@@ -382,19 +461,6 @@ public class DashboardController {
                 alert.showAndWait();
             }
         }
-    }
-
-    /**
-     * HÃ m phá»¥ trá»£: TrÃ¡nh lá»—i khi trong Ghi chÃº ngÆ°á»i dÃ¹ng cÃ³ gÃµ dáº¥u pháº©y (,) lÃ m vá»¡ cá»™t cá»§a Excel
-     */
-    private String escapeCSV(String data) {
-        if (data == null) return "";
-        // Náº¿u chuá»—i chá»©a dáº¥u pháº©y, dáº¥u nhÃ¡y kÃ©p hoáº·c xuá»‘ng dÃ²ng, pháº£i bá»c nÃ³ trong dáº¥u nhÃ¡y kÃ©p
-        if (data.contains(",") || data.contains("\"") || data.contains("\n")) {
-            data = data.replace("\"", "\"\"");
-            return "\"" + data + "\"";
-        }
-        return data;
     }
 }
 
@@ -924,6 +990,17 @@ public class TransactionController {
             cbWallet.getSelectionModel().selectFirst();
         }
 
+        // ==========================================
+        // Bá»˜ Lá»ŒC CHá»NG SPAM: Giá»›i háº¡n 100 kÃ½ tá»± cho Ghi chÃº (ThÃªm má»›i)
+        // ==========================================
+        if (tfNote != null) {
+            tfNote.textProperty().addListener((observable, oldValue, newValue) -> {
+                if (newValue != null && newValue.length() > 100) {
+                    tfNote.setText(oldValue);
+                }
+            });
+        }
+
         setupTableColumns();
         loadTableData();
     }
@@ -1144,6 +1221,16 @@ public class TransactionController {
         TextField editAmount = new TextField(String.format("%.0f", selected.getAmount()));
         DatePicker editDate = new DatePicker(selected.getDate());
         TextField editNote = new TextField(selected.getNote());
+
+        // ==========================================
+        // Bá»˜ Lá»ŒC CHá»NG SPAM: Giá»›i háº¡n 100 kÃ½ tá»± cho Ghi chÃº (Chá»‰nh sá»­a)
+        // ==========================================
+        editNote.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                editNote.setText(oldValue);
+            }
+        });
+
         editDate.setEditable(false);
 
         grid.add(new Label("Sá»‘ tiá»n má»›i (VND):"), 0, 0);
@@ -1281,6 +1368,12 @@ public class WalletController {
     public void initialize() {
         cbType.getItems().addAll("Tiá»n máº·t", "TÃ i khoáº£n NgÃ¢n hÃ ng");
         cbType.getSelectionModel().selectFirst();
+
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue);
+            }
+        });
 
         setupTableColumns();
         loadTableData();
@@ -1738,7 +1831,6 @@ import com.expensemanager.enums.TransactionType;
 import java.time.LocalDate;
 
 public abstract class Transaction {
-    // ÄÃ£ chuyá»ƒn toÃ n bá»™ tá»« protected sang private
     private String id;
     private double amount;
     private LocalDate date;
@@ -1766,7 +1858,7 @@ public abstract class Transaction {
         this.amountInVND = amount;
     }
 
-    // --- Getters & Setters ---
+    // --- Getters vÃ  Setters ---
     public String getId() { return id; }
     public double getAmount() { return amount; }
     public LocalDate getDate() { return date; }
@@ -2810,7 +2902,7 @@ public class MainApp extends Application {
 
     @Override
     public void start(Stage primaryStage) throws Exception {
-        Parent root = FXMLLoader.load(getClass().getResource("/fxml/MainLayout.fxml"));
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/LoginView.fxml"));
         Scene scene = new Scene(root, 1000, 700);
         primaryStage.setTitle("Pháº§n Má»m Quáº£n LÃ½ Chi TiÃªu (Expense Manager)");
         primaryStage.setScene(scene);
@@ -3167,9 +3259,7 @@ public class MainApp extends Application {
     </padding>
     <children>
 
-        <!-- ========================================== -->
-        <!-- KHU Vá»°C Má»šI THÃŠM: NÃšT XUáº¤T BÃO CÃO EXCEL   -->
-        <!-- ========================================== -->
+        <!--   NÃšT XUáº¤T BÃO CÃO EXCEL   -->
         <HBox alignment="CENTER_RIGHT">
             <children>
                 <Button mnemonicParsing="false" onAction="#handleExportExcel" styleClass="action-button" style="-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-weight: bold;" text="ðŸ“¥ Xuáº¥t bÃ¡o cÃ¡o (Excel)" />
@@ -3243,6 +3333,38 @@ public class MainApp extends Application {
                     <children>
                         <PieChart fx:id="pieChartCategory" title="CÆ¡ cáº¥u Chi tiÃªu" VBox.vgrow="ALWAYS" />
                     </children></VBox>
+            </children>
+        </HBox>
+        <!-- ========================================== -->
+        <!-- KHU Vá»°C THá»NG KÃŠ NÃ‚NG CAO (TOP & MIN EXPENSE)-->
+        <!-- ========================================== -->
+        <HBox prefHeight="150.0" prefWidth="200.0" spacing="20.0" VBox.vgrow="NEVER">
+            <children>
+                <VBox prefHeight="200.0" prefWidth="100.0" spacing="10.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label text="ðŸ† Báº£ng Xáº¿p Háº¡ng Äá»‘t Tiá»n (Top 3)">
+                            <font>
+                                <Font name="System Bold" size="16.0" />
+                            </font>
+                        </Label>
+                        <!-- VÃ¹ng nÃ y Ä‘á»ƒ nhÃ©t danh sÃ¡ch Top danh má»¥c báº±ng Java Code -->
+                        <VBox fx:id="vboxTopCategories" spacing="8.0" />
+                    </children>
+                </VBox>
+                <VBox prefHeight="200.0" prefWidth="100.0" spacing="10.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label text="ðŸ“‰ Khoáº£n Chi Nhá» Nháº¥t">
+                            <font>
+                                <Font name="System Bold" size="16.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblMinExpense" text="ChÆ°a cÃ³ dá»¯ liá»‡u" textFill="#e74c3c">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
             </children>
         </HBox>
     </children>
@@ -3607,7 +3729,7 @@ public class WalletTest {
 
     @Test
     public void testWithdrawCashWalletSuccess() throws Exception {
-        CashWallet wallet = new CashWallet("VÃ­ tiá»n máº·t", 1000000);
+        CashWallet wallet = new CashWallet("VÃ­ tiá»n máº·t",1000000);
         wallet.withdraw(300000);
         assertEquals(700000, wallet.getBalance());
     }

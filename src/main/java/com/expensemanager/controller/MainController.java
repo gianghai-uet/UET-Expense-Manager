@@ -72,9 +72,10 @@ public class MainController {
             @Override
             protected List<Transaction> call() throws Exception {
                 String filePath = "data/" + username + "_transactions.csv";
-                secureStorage = new SecureCsvStorage(password);
+                // Áp dụng Strategy Pattern cho luồng tải dữ liệu bảo mật
+                com.expensemanager.storage.StorageContext context = new com.expensemanager.storage.StorageContext(new SecureCsvStorage(password));
                 Thread.sleep(1500); // Mô phỏng tải dữ liệu
-                return secureStorage.load(filePath);
+                return context.load(filePath);
             }
         };
 

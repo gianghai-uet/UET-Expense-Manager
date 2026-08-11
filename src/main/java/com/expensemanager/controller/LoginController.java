@@ -47,7 +47,8 @@ public class LoginController {
 
     private void openMainApp(String username, String password) {
         try {
-            URL fxmlLocation = getClass().getResource("/fxml/DashboardView.fxml");
+            // SỬA DÒNG NÀY: Nạp bộ khung MainLayout thay vì DashboardView
+            URL fxmlLocation = getClass().getResource("/fxml/MainLayout.fxml");
             FXMLLoader loader = new FXMLLoader(fxmlLocation);
             Parent root = loader.load();
 
