@@ -14,6 +14,18 @@ import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
+import javafx.scene.image.Image;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
+import javafx.geometry.VPos;
 
 import com.expensemanager.model.Transaction;
 import com.expensemanager.model.RecurringExpense;
@@ -27,13 +39,17 @@ import com.expensemanager.service.BillReminderService;
  */
 public class MainController {
 
+    @FXML private javafx.scene.image.ImageView imgAvatar;
+    @FXML private javafx.scene.control.Label lblUsername;
+    @FXML private javafx.scene.control.Label lblRole;
+
     @FXML private Button btnDashboard;
     @FXML private Button btnTransaction;
     @FXML private Button btnWallet;
     @FXML private Button btnBudget;
     @FXML private Button btnCategory;
     @FXML private Button btnSavingGoal;
-    
+
     @FXML private StackPane contentArea;
     @FXML private ProgressIndicator loadingSpinner;
 
@@ -63,6 +79,30 @@ public class MainController {
         this.currentUser = username;
         this.currentPassword = password;
 
+        // ==========================================
+        // CẬP NHẬT GIAO DIỆN THEO NGƯỜI DÙNG (DYNAMIC UI)
+        // ==========================================
+        if (lblUsername != null && username != null) {
+            lblUsername.setText(username);
+            lblUsername.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #2B3674;");
+        }
+
+        if (lblRole != null && username != null) {
+            // Tự động phân quyền hiển thị chức danh trên giao diện
+            if (username.equalsIgnoreCase("Giang A Hai") || username.equalsIgnoreCase("Giàng A Hải")) {
+                lblRole.setText("Trưởng nhóm UET");
+                lblRole.setStyle("-fx-border-color: #4318FF; -fx-text-fill: #4318FF; -fx-border-radius: 5; -fx-padding: 2 8 2 8; -fx-font-weight: bold;");
+            } else {
+                lblRole.setText("Thành viên");
+                lblRole.setStyle("-fx-border-color: #A3AED0; -fx-text-fill: #A3AED0; -fx-border-radius: 5; -fx-padding: 2 8 2 8;");
+            }
+        }
+
+        if (imgAvatar != null && username != null && !username.isEmpty()) {
+            // Tự động tạo Avatar Gradient từ chữ cái đầu của user
+            imgAvatar.setImage(createAvatar(username));
+        }
+
         System.out.println("Đang nạp dữ liệu bảo mật cho user: " + username);
 
         // --- BẮT ĐẦU LUỒNG NGẦM ĐỌC DỮ LIỆU ĐA NGƯỜI DÙNG ---
@@ -86,10 +126,10 @@ public class MainController {
             ExpenseManager.getInstance().setTransactions(loadedData);
 
             System.out.println("Console log: Tải và giải mã xong " + (loadedData != null ? loadedData.size() : 0) + " giao dịch ngầm!");
-            
+
             loadView("/fxml/DashboardView.fxml");
-            
-            // --- GỌI HÀM BẬT ALERT THEO YÊU CẦU CỦA NHÓM TRƯỞNG ---
+
+            // --- GỌI HÀM BẬT ALERT THEO YÊU CẦU ---
             checkAndShowBillReminders();
         });
 
@@ -104,6 +144,36 @@ public class MainController {
         Thread backgroundThread = new Thread(loadDataTask);
         backgroundThread.setDaemon(true);
         backgroundThread.start();
+    }
+
+    /**
+     * Thuật toán tự động tạo Avatar Chữ cái bo tròn Gradient.
+     */
+    private Image createAvatar(String username) {
+        String initial = username.substring(0, 1).toUpperCase();
+        Canvas canvas = new Canvas(100, 100);
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+
+        // Vẽ nền Gradient bo tròn (Màu xanh tím công nghệ)
+        LinearGradient gradient = new LinearGradient(
+                0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#4318FF")),
+                new Stop(1, Color.web("#00E5FF"))
+        );
+        gc.setFill(gradient);
+        gc.fillOval(0, 0, 100, 100);
+
+        // Vẽ chữ cái ở chính giữa
+        gc.setFill(Color.WHITE);
+        gc.setFont(Font.font("System", FontWeight.BOLD, 50));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.fillText(initial, 50, 50);
+
+        // Xuất ra hình ảnh trong suốt
+        SnapshotParameters params = new SnapshotParameters();
+        params.setFill(Color.TRANSPARENT);
+        return canvas.snapshot(params, null);
     }
 
     /**

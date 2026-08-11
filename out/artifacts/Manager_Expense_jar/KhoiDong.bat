@@ -1,0 +1,1 @@
+java -jar Manager_Expense.jar

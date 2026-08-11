@@ -12,11 +12,15 @@
     <left>
         <VBox prefHeight="200.0" prefWidth="220.0" styleClass="sidebar" stylesheets="@../css/style.css" BorderPane.alignment="CENTER">
             <children>
-                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" spacing="5.0">
                     <children>
-                        <ImageView fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
-                        <Label text="Giàng A Hải" />
-                        <Label style="-fx-border-color: #A3AED0;" text="Trưởng nhóm UET" />
+                        <!-- ĐÃ THÊM fx:id ĐỂ CODE JAVA CÓ THỂ ĐIỀU KHIỂN -->
+                        <ImageView fx:id="imgAvatar" fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
+
+                        <Label fx:id="lblUsername" text="Giàng A Hải" />
+
+                        <!-- ĐÃ THÊM fx:id VÀ TINH CHỈNH LẠI CSS ĐỂ BO GÓC TRÔNG GIỐNG HUY HIỆU (BADGE) -->
+                        <Label fx:id="lblRole" style="-fx-border-color: #A3AED0; -fx-border-radius: 5; -fx-padding: 2 8 2 8;" text="Trưởng nhóm UET" />
                     </children>
                 </VBox>
                 <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Tổng quan (Dashboard)" />
