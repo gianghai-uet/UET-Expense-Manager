@@ -4,7 +4,6 @@ import com.expensemanager.enums.TransactionType;
 import java.time.LocalDate;
 
 public abstract class Transaction {
-    // Đã chuyển toàn bộ từ protected sang private
     private String id;
     private double amount;
     private LocalDate date;
@@ -32,7 +31,7 @@ public abstract class Transaction {
         this.amountInVND = amount;
     }
 
-    // --- Getters & Setters ---
+    // --- Getters và Setters ---
     public String getId() { return id; }
     public double getAmount() { return amount; }
     public LocalDate getDate() { return date; }

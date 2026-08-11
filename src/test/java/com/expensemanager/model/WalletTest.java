@@ -14,7 +14,7 @@ public class WalletTest {
 
     @Test
     public void testWithdrawCashWalletSuccess() throws Exception {
-        CashWallet wallet = new CashWallet("Ví tiền mặt", 1000000);
+        CashWallet wallet = new CashWallet("Ví tiền mặt",1000000);
         wallet.withdraw(300000);
         assertEquals(700000, wallet.getBalance());
     }

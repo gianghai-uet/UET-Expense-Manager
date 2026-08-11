@@ -25,6 +25,12 @@ public class WalletController {
         cbType.getItems().addAll("Tiền mặt", "Tài khoản Ngân hàng");
         cbType.getSelectionModel().selectFirst();
 
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue);
+            }
+        });
+
         setupTableColumns();
         loadTableData();
     }
@@ -79,11 +85,9 @@ public class WalletController {
             String type = cbType.getValue();
             Wallet newWallet;
 
-            if ("Tiền mặt".equals(type)) {
-                newWallet = new CashWallet(name, balance);
-            } else {
-                newWallet = new BankAccount(name, balance);
-            }
+            // Áp dụng Factory Method Pattern
+            String factoryType = "Tiền mặt".equals(type) ? "CASH" : "BANK";
+            newWallet = com.expensemanager.service.WalletFactory.create(factoryType, name, balance);
 
             ExpenseManager.getInstance().addWallet(newWallet);
             walletList.setAll(ExpenseManager.getInstance().getWallets());

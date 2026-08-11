@@ -25,8 +25,8 @@ public class BillReminderAndEdgeCaseTest {
     @Test
     public void testRecurringExpenseLeapYearNextDueDate() {
         LocalDate leapDate = LocalDate.of(2024, 2, 29);
-        RecurringExpense expense = new RecurringExpense("1", 500000, leapDate, "Tiền nhà", "EXPENSE", "MainWallet", "CASH");
-        expense.setPeriod(Period.YEARLY);
+        // Đã sửa: Truyền Period.YEARLY trực tiếp vào constructor làm tham số thứ 8
+        RecurringExpense expense = new RecurringExpense("1", 500000, leapDate, "Tiền nhà", "EXPENSE", "MainWallet", "CASH", Period.YEARLY);
 
         LocalDate nextDue = expense.nextDueDate();
         assertNotNull(nextDue);
@@ -55,8 +55,8 @@ public class BillReminderAndEdgeCaseTest {
         List<RecurringExpense> list = new ArrayList<>();
 
         LocalDate dueSoon = LocalDate.now().plusDays(2);
-        RecurringExpense expense = new RecurringExpense("2", 200000, dueSoon, "Tiền mạng", "EXPENSE", "MainWallet", "CASH");
-        expense.setPeriod(Period.MONTHLY);
+        // Đã sửa: Truyền Period.MONTHLY trực tiếp vào constructor làm tham số thứ 8
+        RecurringExpense expense = new RecurringExpense("2", 200000, dueSoon, "Tiền mạng", "EXPENSE", "MainWallet", "CASH", Period.MONTHLY);
         list.add(expense);
 
         List<String> reminders = service.getUpcomingReminders(list, 5);

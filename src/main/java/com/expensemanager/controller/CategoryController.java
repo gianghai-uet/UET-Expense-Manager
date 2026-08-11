@@ -23,6 +23,12 @@ public class CategoryController {
         cbType.getItems().addAll("Thu", "Chi");
         cbType.getSelectionModel().select("Chi");
 
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue); // Nếu vượt quá 100, ép quay về giá trị cũ
+            }
+        });
+
         setupTableColumns();
         loadTableData();
     }

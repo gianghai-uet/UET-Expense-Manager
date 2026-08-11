@@ -28,11 +28,10 @@ public class MainApp extends Application {
         Task<Void> saveTask = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                CsvStorage storage = new CsvStorage();
+                // Áp dụng Strategy Pattern
+                com.expensemanager.storage.StorageContext storageContext = new com.expensemanager.storage.StorageContext(new CsvStorage());
                 Thread.sleep(1000);
-
-                // SỬA: Lấy dữ liệu thật từ Não bộ để ghi đè xuống file
-                storage.save(ExpenseManager.getInstance().getTransactions(), "transactions.csv");
+                storageContext.save(ExpenseManager.getInstance().getTransactions(), "transactions.csv");
 
                 System.out.println("Console log: Lưu ngầm thành công!");
                 return null;

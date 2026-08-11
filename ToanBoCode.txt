@@ -1,0 +1,3926 @@
+﻿
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\BudgetController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.model.Budget;
+import com.expensemanager.service.ExpenseManager;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+
+public class BudgetController {
+
+    @FXML private ComboBox<String> cbCategory;
+    @FXML private TextField txtLimit;
+    @FXML private ComboBox<String> cbPeriod;
+    @FXML private TableView<Budget> tableBudgets;
+
+    private ObservableList<Budget> budgetList;
+
+    @FXML
+    public void initialize() {
+        // Náº¡p dá»¯ liá»‡u cho cÃ¡c há»™p chá»n
+        cbCategory.getItems().addAll("Sá»©c khá»e", "Giáº£i trÃ­", "Ä‚n uá»‘ng", "Äi láº¡i", "GiÃ¡o dá»¥c", "KhÃ¡c");
+        cbPeriod.getItems().addAll("MONTHLY", "WEEKLY", "YEARLY");
+        cbPeriod.getSelectionModel().select("MONTHLY");
+
+        setupTableColumns();
+        loadTableData();
+    }
+
+    private void setupTableColumns() {
+        // Cá»™t Danh má»¥c
+        TableColumn<Budget, String> colCategory = new TableColumn<>("Danh má»¥c");
+        colCategory.setCellValueFactory(new PropertyValueFactory<>("category"));
+        colCategory.setPrefWidth(120);
+
+        // Cá»™t Háº¡n má»©c
+        TableColumn<Budget, String> colLimit = new TableColumn<>("Háº¡n má»©c");
+        colLimit.setCellValueFactory(cellData ->
+                new SimpleStringProperty(String.format("%,.0f", cellData.getValue().getLimit()))
+        );
+        colLimit.setPrefWidth(120);
+
+        // Cá»™t ÄÃ£ chi (TÃ­nh toÃ¡n Ä‘á»™ng báº±ng cÃ¡ch quÃ©t cÃ¡c giao dá»‹ch)
+        TableColumn<Budget, String> colSpent = new TableColumn<>("ÄÃ£ chi");
+        colSpent.setCellValueFactory(cellData -> {
+            double spent = ExpenseManager.getInstance().getSpentAmountByCategory(cellData.getValue().getCategory());
+            return new SimpleStringProperty(String.format("%,.0f", spent));
+        });
+        colSpent.setPrefWidth(120);
+
+        // Cá»™t TÃ¬nh tráº¡ng (Cáº£nh bÃ¡o vÆ°á»£t quÃ¡)
+        TableColumn<Budget, String> colStatus = new TableColumn<>("TÃ¬nh tráº¡ng");
+        colStatus.setCellValueFactory(cellData -> {
+            Budget b = cellData.getValue();
+            double spent = ExpenseManager.getInstance().getSpentAmountByCategory(b.getCategory());
+            if (b.isExceeded(spent)) {
+                return new SimpleStringProperty("VÆ¯á»¢T NGÃ‚N SÃCH!");
+            }
+            return new SimpleStringProperty("An toÃ n");
+        });
+        colStatus.setPrefWidth(150);
+
+        tableBudgets.getColumns().clear();
+        tableBudgets.getColumns().addAll(colCategory, colLimit, colSpent, colStatus);
+    }
+
+    private void loadTableData() {
+        budgetList = FXCollections.observableArrayList(ExpenseManager.getInstance().getBudgets());
+        tableBudgets.setItems(budgetList);
+    }
+
+    @FXML
+    public void handleAddBudget() {
+        try {
+            if (cbCategory.getValue() == null) throw new Exception("Vui lÃ²ng chá»n danh má»¥c!");
+
+            double limit = Double.parseDouble(txtLimit.getText());
+            String period = cbPeriod.getValue();
+
+            Budget newBudget = new Budget(cbCategory.getValue(), limit, period);
+            ExpenseManager.getInstance().addBudget(newBudget);
+
+            // Cáº­p nháº­t láº¡i báº£ng
+            budgetList.setAll(ExpenseManager.getInstance().getBudgets());
+            tableBudgets.refresh();
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("ThÃ nh cÃ´ng");
+            alert.setHeaderText(null);
+            alert.setContentText("ÄÃ£ thiáº¿t láº­p ngÃ¢n sÃ¡ch cho " + cbCategory.getValue());
+            alert.showAndWait();
+
+            txtLimit.clear();
+
+        } catch (NumberFormatException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Lá»—i");
+            alert.setContentText("Háº¡n má»©c pháº£i lÃ  sá»‘!");
+            alert.showAndWait();
+        } catch (Exception e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Lá»—i");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\CategoryController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.enums.TransactionType;
+import com.expensemanager.model.Category;
+import com.expensemanager.service.ExpenseManager;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import java.util.Optional;
+
+public class CategoryController {
+
+    @FXML private TextField txtName;
+    @FXML private ComboBox<String> cbType;
+    @FXML private TableView<Category> tableCategories;
+
+    private ObservableList<Category> categoryList;
+
+    @FXML
+    public void initialize() {
+        cbType.getItems().addAll("Thu", "Chi");
+        cbType.getSelectionModel().select("Chi");
+
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue); // Náº¿u vÆ°á»£t quÃ¡ 100, Ã©p quay vá» giÃ¡ trá»‹ cÅ©
+            }
+        });
+
+        setupTableColumns();
+        loadTableData();
+    }
+
+    private void setupTableColumns() {
+        TableColumn<Category, String> colName = new TableColumn<>("TÃªn danh má»¥c");
+        colName.setCellValueFactory(new PropertyValueFactory<>("name"));
+        colName.setPrefWidth(200);
+
+        TableColumn<Category, String> colType = new TableColumn<>("Loáº¡i (Thu/Chi)");
+        colType.setCellValueFactory(new PropertyValueFactory<>("typeName"));
+        colType.setPrefWidth(150);
+
+        tableCategories.getColumns().clear();
+        tableCategories.getColumns().addAll(colName, colType);
+    }
+
+    private void loadTableData() {
+        categoryList = FXCollections.observableArrayList(ExpenseManager.getInstance().getCategories());
+        tableCategories.setItems(categoryList);
+    }
+
+    @FXML
+    public void handleAddCategory() {
+        try {
+            String name = txtName.getText().trim();
+            if (name.isEmpty()) throw new Exception("TÃªn danh má»¥c khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+
+            String typeStr = cbType.getValue();
+            TransactionType type = "Thu".equals(typeStr) ? TransactionType.INCOME : TransactionType.EXPENSE;
+
+            Category newCat = new Category(name, type);
+            ExpenseManager.getInstance().addCategory(newCat);
+
+            // Cáº­p nháº­t láº¡i báº£ng
+            categoryList.setAll(ExpenseManager.getInstance().getCategories());
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("ThÃ nh cÃ´ng");
+            alert.setHeaderText(null);
+            alert.setContentText("ÄÃ£ thÃªm danh má»¥c: " + name);
+            alert.showAndWait();
+
+            txtName.clear();
+
+        } catch (Exception e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Lá»—i");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    // ==========================================================
+    // --- Bá»” SUNG LOGIC XÃ“A DANH Má»¤C (CÃ“ Cáº¢NH BÃO XÃC NHáº¬N)  ---
+    // ==========================================================
+    @FXML
+    public void handleDeleteCategory() {
+        // 1. Láº¥y dÃ²ng dá»¯ liá»‡u Ä‘ang Ä‘Æ°á»£c click chá»n trÃªn báº£ng
+        Category selected = tableCategories.getSelectionModel().getSelectedItem();
+
+        if (selected == null) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Cáº£nh bÃ¡o");
+            alert.setHeaderText(null);
+            alert.setContentText("Vui lÃ²ng click chá»n má»™t danh má»¥c trong báº£ng trÆ°á»›c khi báº¥m XÃ³a!");
+            alert.showAndWait();
+            return;
+        }
+
+        // 2. Hiá»ƒn thá»‹ há»™p thoáº¡i cáº£nh bÃ¡o Ä‘á»ƒ trÃ¡nh báº¥m nháº§m
+        Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmAlert.setTitle("XÃ¡c nháº­n xÃ³a");
+        confirmAlert.setHeaderText("Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a danh má»¥c nÃ y?");
+        confirmAlert.setContentText("TÃªn danh má»¥c: " + selected.getName() + " (" + selected.getTypeName() + ")");
+
+        // 3. Náº¿u ngÆ°á»i dÃ¹ng chá»n "OK", tiáº¿n hÃ nh xÃ³a khá»i há»‡ thá»‘ng
+        Optional<ButtonType> result = confirmAlert.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.OK) {
+            try {
+                // XÃ³a khá»i bá»™ nhá»› cá»§a ExpenseManager
+                ExpenseManager.getInstance().getCategories().remove(selected);
+
+                // Cáº­p nháº­t láº¡i dá»¯ liá»‡u hiá»ƒn thá»‹ trÃªn báº£ng
+                categoryList.setAll(ExpenseManager.getInstance().getCategories());
+                tableCategories.refresh();
+
+                Alert successAlert = new Alert(Alert.AlertType.INFORMATION);
+                successAlert.setTitle("ThÃ nh cÃ´ng");
+                successAlert.setHeaderText(null);
+                successAlert.setContentText("ÄÃ£ xÃ³a danh má»¥c thÃ nh cÃ´ng!");
+                successAlert.showAndWait();
+            } catch (Exception e) {
+                Alert errorAlert = new Alert(Alert.AlertType.ERROR);
+                errorAlert.setTitle("Lá»—i XÃ³a Danh Má»¥c");
+                errorAlert.setContentText("CÃ³ lá»—i xáº£y ra: " + e.getMessage());
+                errorAlert.showAndWait();
+            }
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\DashboardController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.enums.TransactionType;
+import com.expensemanager.model.Transaction;
+import com.expensemanager.service.ExpenseManager;
+import javafx.fxml.FXML;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.PieChart;
+import javafx.scene.chart.XYChart;
+import javafx.scene.control.Label;
+
+import java.util.Map;
+
+public class DashboardController {
+
+    @FXML private PieChart pieChartCategory;
+    @FXML private BarChart<String, Number> barChartMonth;
+
+    // --- KHAI BÃO 3 NHÃƒN (LABEL) Äá»‚ Ná»I Vá»šI FXML ---
+    @FXML private Label lblTotalIncome;
+    @FXML private Label lblTotalExpense;
+    @FXML private Label lblBalance;
+
+    @FXML private javafx.scene.layout.VBox vboxTopCategories;
+    @FXML private Label lblMinExpense;
+
+    @FXML
+    public void initialize() {
+        loadChartData();
+    }
+
+    private void loadChartData() {
+        ExpenseManager manager = ExpenseManager.getInstance();
+
+        // 1. TÃNH TOÃN VÃ€ Cáº¬P NHáº¬T 3 THáºº Tá»”NG QUAN (THU, CHI, DÆ¯)
+        double totalIncome = 0;
+        double totalExpense = 0;
+
+        for (Transaction t : manager.getTransactions()) {
+            if (t.getType() == TransactionType.INCOME) {
+                totalIncome += t.getAmountInVND();
+            } else if (t.getType() == TransactionType.EXPENSE) {
+                totalExpense += t.getAmountInVND();
+            }
+        }
+
+        // Äá»‹nh dáº¡ng sá»‘ cÃ³ dáº¥u pháº©y (VÃ­ dá»¥: 1,000,000) vÃ  Ä‘áº©y lÃªn giao diá»‡n
+        if (lblTotalIncome != null) lblTotalIncome.setText(String.format("%,.0f VND", totalIncome));
+        if (lblTotalExpense != null) lblTotalExpense.setText(String.format("%,.0f VND", totalExpense));
+        if (lblBalance != null) lblBalance.setText(String.format("%,.0f VND", totalIncome - totalExpense));
+
+        // 2. Äá»” Dá»® LIá»†U BIá»‚U Äá»’ TRÃ’N (Chá»‰ thá»‘ng kÃª CÆ¡ cáº¥u Chi tiÃªu)
+        pieChartCategory.getData().clear(); // XÃ³a dá»¯ liá»‡u rÃ¡c cÅ© (náº¿u cÃ³)
+        Map<String, Double> categoryStats = manager.getStatisticsByCategory();
+        for (Map.Entry<String, Double> entry : categoryStats.entrySet()) {
+            pieChartCategory.getData().add(new PieChart.Data(entry.getKey(), entry.getValue()));
+        }
+
+        // 3. Äá»” Dá»® LIá»†U BIá»‚U Äá»’ Cá»˜T (Hiá»ƒn thá»‹ song song cáº£ Thu vÃ  Chi)
+        barChartMonth.getData().clear();
+
+        // Cá»™t Tá»•ng Thu (MÃ u thá»© 1)
+        Map<String, Double> incomeMonthStats = manager.getTotalByMonth(TransactionType.INCOME);
+        XYChart.Series<String, Number> seriesIncome = new XYChart.Series<>();
+        seriesIncome.setName("Tá»•ng thu");
+        for (Map.Entry<String, Double> entry : incomeMonthStats.entrySet()) {
+            seriesIncome.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
+        }
+
+        // Cá»™t Tá»•ng Chi (MÃ u thá»© 2)
+        Map<String, Double> expenseMonthStats = manager.getTotalByMonth(TransactionType.EXPENSE);
+        XYChart.Series<String, Number> seriesExpense = new XYChart.Series<>();
+        seriesExpense.setName("Tá»•ng chi");
+        for (Map.Entry<String, Double> entry : expenseMonthStats.entrySet()) {
+            seriesExpense.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
+        }
+
+        // Äáº©y cáº£ 2 nhÃ³m dá»¯ liá»‡u vÃ o biá»ƒu Ä‘á»“
+        barChartMonth.getData().addAll(seriesIncome, seriesExpense);
+
+        // ==========================================================
+        // 4. Äá»” Dá»® LIá»†U THá»NG KÃŠ NÃ‚NG CAO LÃŠN GIAO DIá»†N
+        // ==========================================================
+
+        // A. Xá»­ lÃ½ Khoáº£n chi nhá» nháº¥t (Äá»•i sang mÃ u Xanh lÃ¡ cÃ¢y)
+        Transaction minExpense = manager.getMinExpense();
+        if (minExpense != null) {
+            lblMinExpense.setText(String.format("%,.0f VND\n", minExpense.getAmount())
+                    + "(" + minExpense.getCategory() + ")");
+            // Ã‰p mÃ u chá»¯ thÃ nh xanh lÃ¡ (Success Green)
+            lblMinExpense.setStyle("-fx-text-fill: #2ecc71;");
+        } else {
+            lblMinExpense.setText("ChÆ°a cÃ³ dá»¯ liá»‡u");
+            lblMinExpense.setStyle("-fx-text-fill: #95a5a6;"); // MÃ u xÃ¡m náº¿u trá»‘ng
+        }
+
+        // B. Xá»­ lÃ½ Top Danh má»¥c tá»‘n kÃ©m (ThÃªm Huy chÆ°Æ¡ng vÃ  MÃ u sáº¯c)
+        if (vboxTopCategories != null) {
+            vboxTopCategories.getChildren().clear(); // XÃ³a dá»¯ liá»‡u cÅ©
+            int rank = 1;
+            for (Map.Entry<String, Double> entry : manager.getTopExpensiveCategories()) {
+                if (rank > 3) break; // Chá»‰ láº¥y Top 3
+
+                String icon = "";
+                String colorCode = "";
+
+                // Gáº¯n icon vÃ  mÃ£ mÃ u tÃ¹y theo thá»© háº¡ng
+                if (rank == 1) {
+                    icon = "ðŸ¥‡ ";
+                    colorCode = "#F39C12"; // MÃ u VÃ ng Gold
+                } else if (rank == 2) {
+                    icon = "ðŸ¥ˆ ";
+                    colorCode = "#7F8C8D"; // MÃ u Báº¡c Silver
+                } else if (rank == 3) {
+                    icon = "ðŸ¥‰ ";
+                    colorCode = "#D35400"; // MÃ u Äá»“ng Bronze
+                }
+
+                Label lbl = new Label(icon + "Top " + rank + ": " + entry.getKey() + " - " + String.format("%,.0f VND", entry.getValue()));
+
+                // Äá»‹nh dáº¡ng phÃ´ng chá»¯ Ä‘áº­m vÃ  Ã©p mÃ u tÆ°Æ¡ng á»©ng
+                lbl.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + colorCode + ";");
+
+                vboxTopCategories.getChildren().add(lbl);
+                rank++;
+            }
+            if (rank == 1) { // Náº¿u chÆ°a cÃ³ giao dá»‹ch nÃ o
+                vboxTopCategories.getChildren().add(new Label("ChÆ°a cÃ³ dá»¯ liá»‡u chi tiÃªu"));
+            }
+        }
+    }
+
+    // ==========================================================
+    // --- NÃ‚NG Cáº¤P XUáº¤T BÃO CÃO EXCEL CHUáº¨N Äáº¸P (CÃ“ MÃ€U Sáº®C) ---
+    // ==========================================================
+    @FXML
+    public void handleExportExcel() {
+        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+        fileChooser.setTitle("LÆ°u bÃ¡o cÃ¡o giao dá»‹ch (Excel)");
+        // Äá»•i Ä‘uÃ´i máº·c Ä‘á»‹nh sang .xls Ä‘á»ƒ Excel nháº­n diá»‡n cáº¥u trÃºc
+        fileChooser.setInitialFileName("BaoCaoChiTieu.xls");
+        fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel Files (*.xls)", "*.xls"));
+
+        java.io.File file = fileChooser.showSaveDialog(null);
+
+        if (file != null) {
+            try (java.io.PrintWriter writer = new java.io.PrintWriter(
+                    new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
+
+                // Sá»­ dá»¥ng "Tuyá»‡t chiÃªu" xuáº¥t HTML Table Ä‘á»ƒ Excel tá»± Ä‘á»™ng chia cá»™t vÃ  nháº­n diá»‡n mÃ u sáº¯c
+                writer.println("<html><head><meta charset=\"UTF-8\"></head><body>");
+                writer.println("<table border='1' style='border-collapse: collapse; font-family: Arial, sans-serif;'>");
+
+                // TiÃªu Ä‘á» báº£ng: Äá»• mÃ u ná»n xanh tÃ­m giá»‘ng giao diá»‡n, chá»¯ tráº¯ng in Ä‘áº­m
+                writer.println("<tr style='background-color: #4318FF; color: white; font-weight: bold; text-align: center;'>");
+                writer.println("<th style='padding: 10px;'>NgÃ y</th>");
+                writer.println("<th style='padding: 10px;'>Danh má»¥c</th>");
+                writer.println("<th style='padding: 10px;'>Sá»‘ tiá»n (VND)</th>");
+                writer.println("<th style='padding: 10px;'>Nguá»“n tiá»n</th>");
+                writer.println("<th style='padding: 10px;'>Loáº¡i</th>");
+                writer.println("<th style='padding: 10px;'>Ghi chÃº</th>");
+                writer.println("</tr>");
+
+                // QuÃ©t dá»¯ liá»‡u tá»« Bá»™ nÃ£o vÃ  Ä‘á»• vÃ o tá»«ng Ã´ (Cell)
+                for (com.expensemanager.model.Transaction t : com.expensemanager.service.ExpenseManager.getInstance().getTransactions()) {
+                    String date = t.getDate().toString();
+                    String category = t.getCategory();
+
+                    // Format sá»‘ tiá»n cÃ³ dáº¥u pháº©y phÃ¢n cÃ¡ch hÃ ng nghÃ¬n (VD: 1,221,000) cho dá»… nhÃ¬n
+                    String amount = String.format("%,.0f", t.getAmount());
+
+                    String wallet = t.getWallet();
+                    String type = t.getType() == com.expensemanager.enums.TransactionType.INCOME ? "Thu" : "Chi";
+                    String note = t.getNote() != null ? t.getNote() : "";
+
+                    // Táº¡o mÃ u chá»¯ Xanh/Äá» cho cá»™t Loáº¡i giá»‘ng há»‡t giao diá»‡n
+                    String typeColor = t.getType() == com.expensemanager.enums.TransactionType.INCOME ? "#2ecc71" : "#e74c3c";
+
+                    // Ghi tá»«ng dÃ²ng dá»¯ liá»‡u
+                    writer.println("<tr>");
+                    writer.printf("<td style='padding: 5px; text-align: center;'>%s</td>", date);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", category);
+                    writer.printf("<td style='padding: 5px; font-weight: bold; text-align: right;'>%s</td>", amount);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", wallet);
+                    writer.printf("<td style='padding: 5px; color: %s; font-weight: bold; text-align: center;'>%s</td>", typeColor, type);
+                    writer.printf("<td style='padding: 5px;'>%s</td>", note);
+                    writer.println("</tr>");
+                }
+
+                writer.println("</table></body></html>");
+
+                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                alert.setTitle("ThÃ nh cÃ´ng");
+                alert.setHeaderText(null);
+                alert.setContentText("ÄÃ£ xuáº¥t bÃ¡o cÃ¡o Excel thÃ nh cÃ´ng ra file:\n" + file.getAbsolutePath());
+                alert.showAndWait();
+
+            } catch (Exception e) {
+                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                alert.setTitle("Lá»—i Xuáº¥t File");
+                alert.setContentText("KhÃ´ng thá»ƒ xuáº¥t file: " + e.getMessage());
+                alert.showAndWait();
+            }
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\LoginController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.service.AuthService;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.stage.Stage;
+
+import java.net.URL;
+
+public class LoginController {
+
+    @FXML private TextField usernameField;
+    @FXML private PasswordField passwordField;
+    @FXML private Label errorLabel;
+
+    private final AuthService authService = new AuthService();
+
+    @FXML
+    public void handleLogin() {
+        String username = usernameField.getText();
+        String password = passwordField.getText();
+
+        if (authService.login(username, password)) {
+            errorLabel.setText("");
+            openMainApp(username, password); // password dÃ¹ng lÃ m khÃ³a giáº£i mÃ£ dá»¯ liá»‡u
+        } else {
+            errorLabel.setText("Sai tÃ i khoáº£n hoáº·c máº­t kháº©u!");
+        }
+    }
+
+    @FXML
+    public void handleRegister() {
+        String username = usernameField.getText();
+        String password = passwordField.getText();
+
+        if (username.isBlank() || password.isBlank()) {
+            errorLabel.setText("Vui lÃ²ng nháº­p Ä‘áº§y Ä‘á»§ thÃ´ng tin.");
+            return;
+        }
+
+        boolean success = authService.register(username, password);
+        errorLabel.setText(success ? "ÄÄƒng kÃ½ thÃ nh cÃ´ng! HÃ£y Ä‘Äƒng nháº­p." : "TÃªn Ä‘Äƒng nháº­p Ä‘Ã£ tá»“n táº¡i.");
+    }
+
+    private void openMainApp(String username, String password) {
+        try {
+            URL fxmlLocation = getClass().getResource("/fxml/DashboardView.fxml");
+            FXMLLoader loader = new FXMLLoader(fxmlLocation);
+            Parent root = loader.load();
+
+            // Truyá»n username vÃ  password sang MainController
+            MainController controller = loader.getController();
+            controller.setCurrentUser(username, password);
+
+            Stage stage = (Stage) usernameField.getScene().getWindow();
+            stage.setScene(new Scene(root));
+            stage.setTitle("Quáº£n LÃ½ Chi TiÃªu - " + username); // Äá»•i tiÃªu Ä‘á» app theo tÃªn user
+        } catch (Exception e) {
+            errorLabel.setText("Lá»—i khi má»Ÿ á»©ng dá»¥ng chÃ­nh.");
+            e.printStackTrace();
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\MainController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import java.io.IOException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.Button;
+import javafx.scene.layout.StackPane;
+import javafx.scene.control.ProgressIndicator;
+import javafx.concurrent.Task;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.RecurringExpense;
+import com.expensemanager.storage.SecureCsvStorage;
+import com.expensemanager.storage.Storage;
+import com.expensemanager.service.ExpenseManager;
+import com.expensemanager.service.BillReminderService;
+
+/**
+ * Lá»›p Ä‘iá»u khiá»ƒn chÃ­nh, chá»‹u trÃ¡ch nhiá»‡m chuyá»ƒn Ä‘á»•i qua láº¡i giá»¯a cÃ¡c mÃ n hÃ¬nh.
+ */
+public class MainController {
+
+    @FXML private Button btnDashboard;
+    @FXML private Button btnTransaction;
+    @FXML private Button btnWallet;
+    @FXML private Button btnBudget;
+    @FXML private Button btnCategory;
+    @FXML private Button btnSavingGoal;
+    
+    @FXML private StackPane contentArea;
+    @FXML private ProgressIndicator loadingSpinner;
+
+    private String currentUser;
+    private String currentPassword;
+    private Storage secureStorage;
+    private BillReminderService billReminderService = new BillReminderService();
+
+    /**
+     * HÃ m initialize() sáº½ tá»± Ä‘á»™ng cháº¡y ngay sau khi file FXML Ä‘Æ°á»£c náº¡p xong.
+     */
+    @FXML
+    public void initialize() {
+        // --- Gáº®N Sá»° KIá»†N CHO CÃC NÃšT Báº¤M MENU ---
+        btnDashboard.setOnAction(event -> loadView("/fxml/DashboardView.fxml"));
+        btnTransaction.setOnAction(event -> loadView("/fxml/TransactionView.fxml"));
+        btnBudget.setOnAction(event -> loadView("/fxml/BudgetView.fxml"));
+        btnWallet.setOnAction(event -> loadView("/fxml/WalletView.fxml"));
+        btnCategory.setOnAction(event -> loadView("/fxml/CategoryView.fxml"));
+        btnSavingGoal.setOnAction(event -> loadView("/fxml/SavingGoalView.fxml"));
+    }
+
+    /**
+     * HÃ m nÃ y Ä‘Æ°á»£c LoginController gá»i tá»± Ä‘á»™ng truyá»n dá»¯ liá»‡u sang
+     */
+    public void setCurrentUser(String username, String password) {
+        this.currentUser = username;
+        this.currentPassword = password;
+
+        System.out.println("Äang náº¡p dá»¯ liá»‡u báº£o máº­t cho user: " + username);
+
+        // --- Báº®T Äáº¦U LUá»’NG NGáº¦M Äá»ŒC Dá»® LIá»†U ÄA NGÆ¯á»œI DÃ™NG ---
+        loadingSpinner.setVisible(true);
+
+        Task<List<Transaction>> loadDataTask = new Task<>() {
+            @Override
+            protected List<Transaction> call() throws Exception {
+                String filePath = "data/" + username + "_transactions.csv";
+                secureStorage = new SecureCsvStorage(password);
+                Thread.sleep(1500); // MÃ´ phá»ng táº£i dá»¯ liá»‡u
+                return secureStorage.load(filePath);
+            }
+        };
+
+        loadDataTask.setOnSucceeded(event -> {
+            loadingSpinner.setVisible(false);
+            List<Transaction> loadedData = loadDataTask.getValue();
+
+            ExpenseManager.getInstance().setTransactions(loadedData);
+
+            System.out.println("Console log: Táº£i vÃ  giáº£i mÃ£ xong " + (loadedData != null ? loadedData.size() : 0) + " giao dá»‹ch ngáº§m!");
+            
+            loadView("/fxml/DashboardView.fxml");
+            
+            // --- Gá»ŒI HÃ€M Báº¬T ALERT THEO YÃŠU Cáº¦U Cá»¦A NHÃ“M TRÆ¯á»žNG ---
+            checkAndShowBillReminders();
+        });
+
+        loadDataTask.setOnFailed(event -> {
+            loadingSpinner.setVisible(false);
+            System.err.println("Console log: Lá»—i giáº£i mÃ£ ngáº§m! Máº­t kháº©u sai hoáº·c file há»ng.");
+            if (loadDataTask.getException() != null) {
+                loadDataTask.getException().printStackTrace();
+            }
+        });
+
+        Thread backgroundThread = new Thread(loadDataTask);
+        backgroundThread.setDaemon(true);
+        backgroundThread.start();
+    }
+
+    /**
+     * QuÃ©t cÃ¡c hÃ³a Ä‘Æ¡n Ä‘á»‹nh ká»³ sáº¯p Ä‘áº¿n háº¡n vÃ  báº­t Alert cáº£nh bÃ¡o lÃªn mÃ n hÃ¬nh.
+     */
+    public void checkAndShowBillReminders() {
+        ExpenseManager manager = ExpenseManager.getInstance();
+        if (manager != null && manager.getTransactions() != null) {
+
+            List<RecurringExpense> recurringList = new ArrayList<>();
+            for (Transaction t : manager.getTransactions()) {
+                if (t instanceof RecurringExpense) {
+                    recurringList.add((RecurringExpense) t);
+                }
+            }
+
+            List<String> reminders = billReminderService.getUpcomingReminders(recurringList, 5);
+
+            if (!reminders.isEmpty()) {
+                StringBuilder content = new StringBuilder();
+                for (String msg : reminders) {
+                    content.append(msg).append("\n");
+                }
+
+                Alert alert = new Alert(AlertType.WARNING);
+                alert.setTitle("Nháº¯c Nhá»Ÿ HÃ³a ÄÆ¡n Äá»‹nh Ká»³");
+                alert.setHeaderText("Cáº¢NH BÃO: HÃ³a Ä‘Æ¡n sáº¯p Ä‘áº¿n háº¡n thanh toÃ¡n!");
+                alert.setContentText(content.toString());
+                alert.showAndWait();
+            }
+        }
+    }
+
+    /**
+     * HÃ m tiá»‡n Ã­ch Ä‘á»ƒ náº¡p má»™t file FXML vÃ  nhÃºng nÃ³ vÃ o vÃ¹ng contentArea á»Ÿ giá»¯a.
+     */
+    private void loadView(String fxmlPath) {
+        try {
+            URL fxmlLocation = getClass().getResource(fxmlPath);
+            if (fxmlLocation == null) {
+                System.err.println("KhÃ´ng tÃ¬m tháº¥y file: " + fxmlPath);
+                return;
+            }
+
+            Parent view = FXMLLoader.load(fxmlLocation);
+            contentArea.getChildren().clear();
+            contentArea.getChildren().add(view);
+            contentArea.getChildren().add(loadingSpinner);
+
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\SavingGoalController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.model.SavingGoal;
+import com.expensemanager.model.Wallet;
+import com.expensemanager.service.ExpenseManager;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.VBox;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+public class SavingGoalController {
+
+    // CÃ¡c biáº¿n cho form ThÃªm Má»¥c tiÃªu
+    @FXML private TextField txtName;
+    @FXML private TextField txtTargetAmount;
+    @FXML private DatePicker dpDeadline;
+
+    // CÃ¡c biáº¿n cho form TrÃ­ch tiá»n
+    @FXML private ComboBox<String> cbGoal;
+    @FXML private ComboBox<String> cbWallet;
+    @FXML private TextField txtTransferAmount;
+
+    @FXML private TableView<SavingGoal> tableGoals;
+    private ObservableList<SavingGoal> goalList;
+
+    @FXML
+    public void initialize() {
+        dpDeadline.setValue(LocalDate.now().plusMonths(1));
+
+        // ==========================================
+        // KHÃ“A NHáº¬P TAY Äá»‚ TRÃNH Lá»–I FORMAT NGÃ€Y THÃNG
+        // ==========================================
+        dpDeadline.setEditable(false);
+
+        setupTableColumns();
+        loadData();
+    }
+
+    private void setupTableColumns() {
+        TableColumn<SavingGoal, String> colName = new TableColumn<>("TÃªn Má»¥c tiÃªu");
+        colName.setCellValueFactory(new PropertyValueFactory<>("name"));
+        colName.setPrefWidth(150);
+
+        TableColumn<SavingGoal, String> colTarget = new TableColumn<>("Má»¥c tiÃªu");
+        colTarget.setCellValueFactory(cellData ->
+                new SimpleStringProperty(String.format("%,.0f", cellData.getValue().getTargetAmount()))
+        );
+        colTarget.setPrefWidth(120);
+
+        TableColumn<SavingGoal, String> colCurrent = new TableColumn<>("ÄÃ£ gom Ä‘Æ°á»£c");
+        colCurrent.setCellValueFactory(cellData ->
+                new SimpleStringProperty(String.format("%,.0f", cellData.getValue().getCurrentAmount()))
+        );
+        colCurrent.setPrefWidth(120);
+
+        // HIá»‚N THá»Š THANH TIáº¾N TRÃŒNH (PROGRESS BAR)
+        TableColumn<SavingGoal, Double> colProgress = new TableColumn<>("Tiáº¿n Ä‘á»™");
+        colProgress.setCellValueFactory(new PropertyValueFactory<>("progressPercentage"));
+        colProgress.setPrefWidth(150);
+
+        colProgress.setCellFactory(column -> new TableCell<SavingGoal, Double>() {
+            private final ProgressBar progressBar = new ProgressBar();
+            private final VBox container = new VBox(progressBar);
+
+            {
+                progressBar.setMaxWidth(Double.MAX_VALUE);
+                container.setAlignment(Pos.CENTER);
+            }
+
+            @Override
+            protected void updateItem(Double progress, boolean empty) {
+                super.updateItem(progress, empty);
+                if (empty || progress == null) {
+                    setGraphic(null);
+                } else {
+                    // ProgressBar nháº­n tá»· lá»‡ tá»« 0.0 Ä‘áº¿n 1.0
+                    progressBar.setProgress(progress / 100.0);
+
+                    // ThÃªm logic tá»± Ä‘á»•i mÃ u sang xanh lÃ¡ náº¿u hoÃ n thÃ nh 100%
+                    if (progress >= 100.0) {
+                        progressBar.setStyle("-fx-accent: #2ecc71;");
+                    } else {
+                        progressBar.setStyle("-fx-accent: #3498db;");
+                    }
+                    setGraphic(container);
+                }
+            }
+        });
+
+        tableGoals.getColumns().clear();
+        tableGoals.getColumns().addAll(colName, colTarget, colCurrent, colProgress);
+    }
+
+    private void loadData() {
+        goalList = FXCollections.observableArrayList(ExpenseManager.getInstance().getSavingGoals());
+        tableGoals.setItems(goalList);
+
+        // Náº¡p dá»¯ liá»‡u vÃ o cÃ¡c ComboBox trÃ­ch tiá»n
+        cbGoal.getItems().clear();
+        for (SavingGoal g : ExpenseManager.getInstance().getSavingGoals()) {
+            if (!g.isCompleted()) { // Chá»‰ náº¡p cÃ¡c má»¥c tiÃªu chÆ°a hoÃ n thÃ nh
+                cbGoal.getItems().add(g.getName());
+            }
+        }
+
+        cbWallet.getItems().clear();
+        for (Wallet w : ExpenseManager.getInstance().getWallets()) {
+            cbWallet.getItems().add(w.getName());
+        }
+    }
+
+    @FXML
+    public void handleAddGoal() {
+        try {
+            String name = txtName.getText().trim();
+            if (name.isEmpty()) throw new Exception("Vui lÃ²ng nháº­p tÃªn má»¥c tiÃªu!");
+
+            double targetAmount = Double.parseDouble(txtTargetAmount.getText());
+            LocalDate deadline = dpDeadline.getValue();
+            if (deadline == null) throw new Exception("Vui lÃ²ng chá»n ngÃ y háº¿t háº¡n!");
+
+            SavingGoal newGoal = new SavingGoal(UUID.randomUUID().toString(), name, targetAmount, deadline);
+            ExpenseManager.getInstance().addSavingGoal(newGoal);
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("ThÃ nh cÃ´ng");
+            alert.setHeaderText(null);
+            alert.setContentText("ÄÃ£ thÃªm má»¥c tiÃªu: " + name);
+            alert.showAndWait();
+
+            txtName.clear();
+            txtTargetAmount.clear();
+            loadData(); // Cáº­p nháº­t láº¡i cáº£ báº£ng vÃ  há»™p chá»n
+
+        } catch (NumberFormatException e) {
+            showAlert("Lá»—i", "Sá»‘ tiá»n pháº£i lÃ  má»™t sá»‘ há»£p lá»‡!");
+        } catch (Exception e) {
+            showAlert("Lá»—i", e.getMessage());
+        }
+    }
+
+    @FXML
+    public void handleTransfer() {
+        try {
+            if (cbGoal.getValue() == null) throw new Exception("Vui lÃ²ng chá»n Má»¥c tiÃªu cáº§n náº¡p tiá»n!");
+            if (cbWallet.getValue() == null) throw new Exception("Vui lÃ²ng chá»n VÃ­ nguá»“n!");
+
+            double amount = Double.parseDouble(txtTransferAmount.getText());
+
+            // Gá»i hÃ m trÃ­ch tiá»n tá»« Bá»™ nÃ£o (Sáº½ tá»± Ä‘á»™ng báº¯t lá»—i náº¿u vÃ­ khÃ´ng Ä‘á»§ tiá»n)
+            ExpenseManager.getInstance().transferToSavingGoal(cbGoal.getValue(), cbWallet.getValue(), amount);
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("ThÃ nh cÃ´ng");
+            alert.setHeaderText(null);
+            alert.setContentText("TrÃ­ch tiá»n thÃ nh cÃ´ng! Thanh tiáº¿n trÃ¬nh Ä‘Ã£ Ä‘Æ°á»£c cáº­p nháº­t.");
+            alert.showAndWait();
+
+            txtTransferAmount.clear();
+
+            // Refresh báº£ng Ä‘á»ƒ ProgressBar tá»± cháº¡y lÃªn
+            tableGoals.refresh();
+            loadData();
+
+        } catch (NumberFormatException e) {
+            showAlert("Lá»—i", "Sá»‘ tiá»n trÃ­ch pháº£i lÃ  sá»‘ há»£p lá»‡!");
+        } catch (Exception e) {
+            showAlert("Lá»—i TrÃ­ch tiá»n", e.getMessage());
+        }
+    }
+
+    private void showAlert(String title, String content) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(title);
+        alert.setContentText(content);
+        alert.showAndWait();
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\TransactionController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.enums.Period;
+import com.expensemanager.enums.TransactionType;
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.Expense;
+import com.expensemanager.model.Wallet;
+import com.expensemanager.service.ExpenseManager;
+import com.expensemanager.service.ExchangeRateService;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.GridPane;
+
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.text.DecimalFormat;
+
+public class TransactionController {
+
+    @FXML private TextField txtSearch;
+    @FXML private TextField txtAmount;
+    @FXML private ComboBox<String> cbCurrency;
+    @FXML private DatePicker dpDate;
+    @FXML private ComboBox<String> cbWallet;
+    @FXML private ComboBox<String> cbType;
+    @FXML private ComboBox<String> cbCategory;
+    @FXML private TextField tfNote;
+    @FXML private CheckBox chkRecurring; // CheckBox Äá»‹nh ká»³
+
+    @FXML private Button btnAdd;
+    @FXML private Button btnEdit;
+    @FXML private Button btnDelete;
+
+    @FXML private TableView<Transaction> tableTransactions;
+
+    private ObservableList<Transaction> transactionList;
+
+    @FXML
+    public void initialize() {
+        if (cbCurrency != null) {
+            cbCurrency.getItems().addAll("VND", "USD", "EUR", "JPY", "KRW");
+            cbCurrency.getSelectionModel().selectFirst();
+        }
+
+        cbType.getItems().addAll("Thu", "Chi");
+        cbType.setPromptText("Chá»n loáº¡i...");
+        cbCategory.setPromptText("Chá»n danh má»¥c...");
+
+        // áº¨n Checkbox Ä‘i máº·c Ä‘á»‹nh (Chá»‰ hiá»‡n khi chá»n Chi)
+        if (chkRecurring != null) chkRecurring.setVisible(false);
+
+        cbType.valueProperty().addListener((obs, oldVal, newVal) -> {
+            cbCategory.getItems().clear();
+            TransactionType typeToFilter = "Thu".equals(newVal) ? TransactionType.INCOME : TransactionType.EXPENSE;
+            for (com.expensemanager.model.Category c : ExpenseManager.getInstance().getCategories()) {
+                if (c.getType() == typeToFilter) {
+                    cbCategory.getItems().add(c.getName());
+                }
+            }
+            cbCategory.getSelectionModel().clearSelection();
+
+            // Xá»¬ LÃ áº¨N/HIá»†N CHECKBOX Äá»ŠNH Ká»²
+            if (chkRecurring != null) {
+                if ("Chi".equals(newVal)) {
+                    chkRecurring.setVisible(true);
+                } else {
+                    chkRecurring.setVisible(false);
+                    chkRecurring.setSelected(false);
+                }
+            }
+        });
+
+        dpDate.setValue(LocalDate.now());
+        dpDate.setEditable(false);
+
+        cbWallet.getItems().clear();
+        for (Wallet w : ExpenseManager.getInstance().getWallets()) {
+            cbWallet.getItems().add(w.getName());
+        }
+        if (!cbWallet.getItems().isEmpty()) {
+            cbWallet.getSelectionModel().selectFirst();
+        }
+
+        // ==========================================
+        // Bá»˜ Lá»ŒC CHá»NG SPAM: Giá»›i háº¡n 100 kÃ½ tá»± cho Ghi chÃº (ThÃªm má»›i)
+        // ==========================================
+        if (tfNote != null) {
+            tfNote.textProperty().addListener((observable, oldValue, newValue) -> {
+                if (newValue != null && newValue.length() > 100) {
+                    tfNote.setText(oldValue);
+                }
+            });
+        }
+
+        setupTableColumns();
+        loadTableData();
+    }
+
+    private void setupTableColumns() {
+        TableColumn<Transaction, LocalDate> colDate = new TableColumn<>("NgÃ y");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("date"));
+        colDate.setPrefWidth(90);
+
+        TableColumn<Transaction, String> colCategory = new TableColumn<>("Danh má»¥c");
+        colCategory.setCellValueFactory(new PropertyValueFactory<>("category"));
+        colCategory.setPrefWidth(100);
+
+        TableColumn<Transaction, Double> colAmount = new TableColumn<>("Sá»‘ tiá»n (VND)");
+        colAmount.setCellValueFactory(new PropertyValueFactory<>("amount"));
+        colAmount.setPrefWidth(120);
+
+        colAmount.setCellFactory(column -> new TableCell<Transaction, Double>() {
+            @Override
+            protected void updateItem(Double amount, boolean empty) {
+                super.updateItem(amount, empty);
+                if (empty || amount == null) {
+                    setText(null);
+                } else {
+                    DecimalFormat df = new DecimalFormat("#.##");
+                    if (amount >= 1_000_000_000) {
+                        setText(df.format(amount / 1_000_000_000) + " Tá»·");
+                    } else if (amount >= 1_000_000) {
+                        setText(df.format(amount / 1_000_000) + " Triá»‡u");
+                    } else if (amount >= 1_000) {
+                        setText(df.format(amount / 1_000) + " NghÃ¬n");
+                    } else {
+                        setText(df.format(amount) + " Äá»“ng");
+                    }
+                }
+            }
+        });
+
+        TableColumn<Transaction, String> colWallet = new TableColumn<>("Nguá»“n tiá»n");
+        colWallet.setCellValueFactory(new PropertyValueFactory<>("wallet"));
+        colWallet.setPrefWidth(100);
+
+        TableColumn<Transaction, TransactionType> colType = new TableColumn<>("Loáº¡i");
+        colType.setCellValueFactory(new PropertyValueFactory<>("type"));
+        colType.setPrefWidth(80);
+
+        TableColumn<Transaction, String> colNote = new TableColumn<>("Ghi chÃº");
+        colNote.setCellValueFactory(new PropertyValueFactory<>("note"));
+        colNote.setPrefWidth(200);
+
+        tableTransactions.getColumns().clear();
+        tableTransactions.getColumns().addAll(colDate, colCategory, colAmount, colWallet, colType, colNote);
+    }
+
+    private void loadTableData() {
+        transactionList = FXCollections.observableArrayList(ExpenseManager.getInstance().getTransactions());
+        FilteredList<Transaction> filteredData = new FilteredList<>(transactionList, b -> true);
+
+        if (txtSearch != null) {
+            txtSearch.textProperty().addListener((observable, oldValue, newValue) -> {
+                filteredData.setPredicate(transaction -> {
+                    if (newValue == null || newValue.isEmpty()) return true;
+                    String lowerCaseFilter = newValue.toLowerCase();
+                    if (transaction.getCategory().toLowerCase().contains(lowerCaseFilter)) return true;
+                    else if (transaction.getNote() != null && transaction.getNote().toLowerCase().contains(lowerCaseFilter)) return true;
+                    else if (transaction.getWallet() != null && transaction.getWallet().toLowerCase().contains(lowerCaseFilter)) return true;
+                    else if (String.valueOf(transaction.getAmount()).contains(lowerCaseFilter)) return true;
+                    else if (transaction.getDate() != null && transaction.getDate().toString().contains(lowerCaseFilter)) return true;
+                    return false;
+                });
+            });
+        }
+
+        SortedList<Transaction> sortedData = new SortedList<>(filteredData);
+        sortedData.comparatorProperty().bind(tableTransactions.comparatorProperty());
+        tableTransactions.setItems(sortedData);
+    }
+
+    @FXML
+    public void handleAddTransaction() {
+        try {
+            if (cbWallet.getValue() == null) throw new Exception("Vui lÃ²ng chá»n VÃ­ thanh toÃ¡n!");
+            if (cbType.getValue() == null) throw new Exception("Vui lÃ²ng chá»n Loáº¡i giao dá»‹ch (Thu/Chi) trÆ°á»›c!");
+            if (cbCategory.getValue() == null) throw new Exception("Vui lÃ²ng chá»n Danh má»¥c giao dá»‹ch!");
+
+            double originalAmount = Double.parseDouble(txtAmount.getText());
+            if (originalAmount <= 0) throw new Exception("Sá»‘ tiá»n pháº£i lá»›n hÆ¡n 0!");
+
+            String currency = cbCurrency.getValue();
+
+            if ("VND".equals(currency)) {
+                executeSaveTransaction(originalAmount, originalAmount, currency, 1.0);
+            } else {
+                btnAdd.setDisable(true);
+                btnAdd.setText("Äang quy Ä‘á»•i...");
+
+                CompletableFuture.supplyAsync(() -> {
+                            return ExchangeRateService.convertToVND(originalAmount, currency);
+                        }).thenAcceptAsync(finalAmountInVND -> {
+                            double rate = finalAmountInVND / originalAmount;
+                            executeSaveTransaction(finalAmountInVND, originalAmount, currency, rate);
+                            btnAdd.setDisable(false);
+                            btnAdd.setText("[ ThÃªm ]");
+                        }, Platform::runLater)
+                        .exceptionally(ex -> {
+                            Platform.runLater(() -> {
+                                showAlert(Alert.AlertType.ERROR, "Lá»—i há»‡ thá»‘ng", "CÃ³ lá»—i xáº£y ra: " + ex.getMessage());
+                                btnAdd.setDisable(false);
+                                btnAdd.setText("[ ThÃªm ]");
+                            });
+                            return null;
+                        });
+            }
+
+        } catch (NumberFormatException e) {
+            showAlert(Alert.AlertType.ERROR, "Lá»—i", "Sá»‘ tiá»n pháº£i lÃ  sá»‘ há»£p lá»‡!");
+        } catch (Exception e) {
+            showAlert(Alert.AlertType.ERROR, "Lá»—i", e.getMessage());
+        }
+    }
+
+    private void executeSaveTransaction(double amountInVND, double originalAmount, String currency, double rate) {
+        try {
+            String walletName = cbWallet.getValue();
+            LocalDate date = dpDate.getValue();
+            String typeStr = cbType.getValue();
+            String category = cbCategory.getValue();
+            String noteInput = (tfNote != null && tfNote.getText() != null) ? tfNote.getText() : "";
+
+            String finalNote = noteInput;
+            if (!"VND".equals(currency)) {
+                String rateInfo = String.format(" (Gá»‘c: %.2f %s - Tá»· giÃ¡: %,.0f)", originalAmount, currency, rate);
+                finalNote += rateInfo;
+            }
+
+            TransactionType type = typeStr.equals("Thu") ? TransactionType.INCOME : TransactionType.EXPENSE;
+            boolean isExpense = (type == TransactionType.EXPENSE);
+
+            Wallet selectedWallet = null;
+            for (Wallet w : ExpenseManager.getInstance().getWallets()) {
+                if (w.getName().equals(walletName)) {
+                    selectedWallet = w;
+                    break;
+                }
+            }
+            if (selectedWallet == null) throw new Exception("KhÃ´ng tÃ¬m tháº¥y dá»¯ liá»‡u vÃ­!");
+
+            double realCurrentBalance = selectedWallet.getBalance();
+            Transaction newTransaction;
+            String id = UUID.randomUUID().toString();
+
+            // =================================================================
+            // á»¨NG Dá»¤NG ÄA HÃŒNH: Khá»Ÿi táº¡o RecurringExpense náº¿u Checkbox Ä‘Æ°á»£c tick
+            // =================================================================
+            if (type == TransactionType.INCOME) {
+                newTransaction = new Income(id, amountInVND, date, finalNote, category, walletName, "Tiá»n máº·t");
+            } else {
+                if (chkRecurring != null && chkRecurring.isSelected()) {
+                    // Táº¡o Giao dá»‹ch Äá»‹nh ká»³, thay "MONTHLY" thÃ nh Period.MONTHLY
+                    finalNote += " [ðŸ”„ Äá»‹nh ká»³ Háº±ng thÃ¡ng]";
+                    newTransaction = new com.expensemanager.model.RecurringExpense(id, amountInVND, date, finalNote, category, walletName, "Chuyá»ƒn khoáº£n", Period.MONTHLY);
+                } else {
+                    // Táº¡o Giao dá»‹ch Chi thÃ´ng thÆ°á»ng
+                    newTransaction = new Expense(id, amountInVND, date, finalNote, category, walletName, "Chuyá»ƒn khoáº£n");
+                }
+            }
+
+            ExpenseManager.getInstance().addTransaction(newTransaction, realCurrentBalance, isExpense);
+
+            if (isExpense) {
+                selectedWallet.withdraw(amountInVND);
+            } else {
+                selectedWallet.deposit(amountInVND);
+            }
+
+            transactionList.setAll(ExpenseManager.getInstance().getTransactions());
+            tableTransactions.refresh();
+
+            showAlert(Alert.AlertType.INFORMATION, "ThÃ nh cÃ´ng", "Giao dá»‹ch hoÃ n táº¥t! ÄÃ£ cáº­p nháº­t sá»‘ dÆ° cho vÃ­: " + walletName);
+
+            txtAmount.clear();
+            if (tfNote != null) tfNote.clear();
+            cbCategory.getSelectionModel().clearSelection();
+            if (chkRecurring != null) chkRecurring.setSelected(false); // Reset láº¡i checkbox
+
+        } catch (Exception e) {
+            showAlert(Alert.AlertType.ERROR, "Lá»—i xá»­ lÃ½", e.getMessage());
+        }
+    }
+
+    private void showAlert(Alert.AlertType type, String title, String content) {
+        Alert alert = new Alert(type);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(content);
+        alert.showAndWait();
+    }
+
+    @FXML
+    public void handleEditTransaction() {
+        Transaction selected = tableTransactions.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            showAlert(Alert.AlertType.WARNING, "Cáº£nh bÃ¡o", "Vui lÃ²ng click chá»n má»™t giao dá»‹ch trong báº£ng trÆ°á»›c khi báº¥m Sá»­a!");
+            return;
+        }
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Sá»­a Giao dá»‹ch");
+        dialog.setHeaderText("Äang sá»­a giao dá»‹ch: " + selected.getCategory() + " (" + selected.getType() + ")");
+        ButtonType saveBtn = new ButtonType("LÆ°u thay Ä‘á»•i", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(20, 150, 10, 10));
+
+        TextField editAmount = new TextField(String.format("%.0f", selected.getAmount()));
+        DatePicker editDate = new DatePicker(selected.getDate());
+        TextField editNote = new TextField(selected.getNote());
+
+        // ==========================================
+        // Bá»˜ Lá»ŒC CHá»NG SPAM: Giá»›i háº¡n 100 kÃ½ tá»± cho Ghi chÃº (Chá»‰nh sá»­a)
+        // ==========================================
+        editNote.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                editNote.setText(oldValue);
+            }
+        });
+
+        editDate.setEditable(false);
+
+        grid.add(new Label("Sá»‘ tiá»n má»›i (VND):"), 0, 0);
+        grid.add(editAmount, 1, 0);
+        grid.add(new Label("NgÃ y má»›i:"), 0, 1);
+        grid.add(editDate, 1, 1);
+        grid.add(new Label("Ghi chÃº má»›i:"), 0, 2);
+        grid.add(editNote, 1, 2);
+        dialog.getDialogPane().setContent(grid);
+
+        Optional<ButtonType> result = dialog.showAndWait();
+        if (result.isPresent() && result.get() == saveBtn) {
+            try {
+                double newAmount = Double.parseDouble(editAmount.getText());
+                if (newAmount <= 0) throw new Exception("Sá»‘ tiá»n má»›i pháº£i lá»›n hÆ¡n 0!");
+
+                Wallet wallet = null;
+                for (Wallet w : ExpenseManager.getInstance().getWallets()) {
+                    if (w.getName().equals(selected.getWallet())) {
+                        wallet = w;
+                        break;
+                    }
+                }
+                if (wallet == null) throw new Exception("Lá»—i nghiÃªm trá»ng: KhÃ´ng tÃ¬m tháº¥y vÃ­!");
+
+                if (selected.getType() == TransactionType.EXPENSE) {
+                    wallet.deposit(selected.getAmount());
+                    try {
+                        wallet.withdraw(newAmount);
+                    } catch (Exception e) {
+                        wallet.withdraw(selected.getAmount());
+                        throw e;
+                    }
+                } else {
+                    wallet.withdraw(selected.getAmount());
+                    wallet.deposit(newAmount);
+                }
+
+                ExpenseManager.getInstance().getTransactions().remove(selected);
+                Transaction newTransaction;
+
+                // Giá»¯ nguyÃªn tÃ­nh cháº¥t Ä‘á»‹nh ká»³ náº¿u nÃ³ Ä‘ang lÃ  Ä‘á»‹nh ká»³
+                if (selected.getType() == TransactionType.INCOME) {
+                    newTransaction = new Income(selected.getId(), newAmount, editDate.getValue(), editNote.getText(), selected.getCategory(), selected.getWallet(), "ÄÃ£ chá»‰nh sá»­a");
+                } else {
+                    if (selected instanceof com.expensemanager.model.RecurringExpense) {
+                        // Thay "MONTHLY" thÃ nh Period.MONTHLY
+                        newTransaction = new com.expensemanager.model.RecurringExpense(selected.getId(), newAmount, editDate.getValue(), editNote.getText(), selected.getCategory(), selected.getWallet(), "ÄÃ£ chá»‰nh sá»­a", Period.MONTHLY);
+                    } else {
+                        newTransaction = new Expense(selected.getId(), newAmount, editDate.getValue(), editNote.getText(), selected.getCategory(), selected.getWallet(), "ÄÃ£ chá»‰nh sá»­a");
+                    }
+                }
+
+                ExpenseManager.getInstance().addTransaction(newTransaction, wallet.getBalance(), selected.getType() == TransactionType.EXPENSE);
+                transactionList.setAll(ExpenseManager.getInstance().getTransactions());
+                tableTransactions.refresh();
+                showAlert(Alert.AlertType.INFORMATION, "ThÃ nh cÃ´ng", "ÄÃ£ cáº­p nháº­t giao dá»‹ch thÃ nh cÃ´ng!");
+
+            } catch (NumberFormatException e) {
+                showAlert(Alert.AlertType.ERROR, "Lá»—i", "Sá»‘ tiá»n pháº£i lÃ  sá»‘ há»£p lá»‡ (KhÃ´ng chá»©a chá»¯)!");
+            } catch (Exception e) {
+                showAlert(Alert.AlertType.ERROR, "Lá»—i Cáº­p nháº­t", e.getMessage());
+            }
+        }
+    }
+
+    @FXML
+    public void handleDeleteTransaction() {
+        Transaction selected = tableTransactions.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            showAlert(Alert.AlertType.WARNING, "Cáº£nh bÃ¡o", "Vui lÃ²ng click chá»n má»™t giao dá»‹ch trong báº£ng trÆ°á»›c khi báº¥m XÃ³a!");
+            return;
+        }
+
+        Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmAlert.setTitle("XÃ¡c nháº­n xÃ³a");
+        confirmAlert.setHeaderText("Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a giao dá»‹ch nÃ y?");
+        confirmAlert.setContentText("Chi tiáº¿t: " + selected.getCategory() + " - " + String.format("%,.0f VND", selected.getAmount()));
+
+        Optional<ButtonType> result = confirmAlert.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.OK) {
+            try {
+                Wallet wallet = null;
+                for (Wallet w : ExpenseManager.getInstance().getWallets()) {
+                    if (w.getName().equals(selected.getWallet())) {
+                        wallet = w;
+                        break;
+                    }
+                }
+                if (wallet == null) throw new Exception("KhÃ´ng tÃ¬m tháº¥y vÃ­ Ä‘á»ƒ hoÃ n tiá»n!");
+
+                if (selected.getType() == TransactionType.EXPENSE) wallet.deposit(selected.getAmount());
+                else wallet.withdraw(selected.getAmount());
+
+                ExpenseManager.getInstance().removeTransaction(selected);
+                transactionList.setAll(ExpenseManager.getInstance().getTransactions());
+                tableTransactions.refresh();
+                showAlert(Alert.AlertType.INFORMATION, "ThÃ nh cÃ´ng", "ÄÃ£ xÃ³a giao dá»‹ch vÃ  hoÃ n táº¥t cáº­p nháº­t láº¡i sá»‘ dÆ° vÃ­!");
+
+            } catch (Exception e) {
+                showAlert(Alert.AlertType.ERROR, "Lá»—i XÃ³a Giao dá»‹ch", e.getMessage());
+            }
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\controller\WalletController.java ===
+========================================
+
+package com.expensemanager.controller;
+
+import com.expensemanager.model.BankAccount;
+import com.expensemanager.model.CashWallet;
+import com.expensemanager.model.Wallet;
+import com.expensemanager.service.ExpenseManager;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+
+public class WalletController {
+
+    @FXML private TextField txtName;
+    @FXML private ComboBox<String> cbType;
+    @FXML private TextField txtBalance;
+    @FXML private TableView<Wallet> tableWallets;
+
+    private ObservableList<Wallet> walletList;
+
+    @FXML
+    public void initialize() {
+        cbType.getItems().addAll("Tiá»n máº·t", "TÃ i khoáº£n NgÃ¢n hÃ ng");
+        cbType.getSelectionModel().selectFirst();
+
+        txtName.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                txtName.setText(oldValue);
+            }
+        });
+
+        setupTableColumns();
+        loadTableData();
+    }
+
+    private void setupTableColumns() {
+        TableColumn<Wallet, String> colName = new TableColumn<>("TÃªn vÃ­");
+        colName.setCellValueFactory(new PropertyValueFactory<>("name"));
+        colName.setPrefWidth(150);
+
+        TableColumn<Wallet, String> colType = new TableColumn<>("Loáº¡i vÃ­");
+        colType.setCellValueFactory(cellData -> {
+            Wallet w = cellData.getValue();
+            if (w instanceof CashWallet) return new SimpleStringProperty("Tiá»n máº·t");
+            if (w instanceof BankAccount) return new SimpleStringProperty("NgÃ¢n hÃ ng");
+            return new SimpleStringProperty("KhÃ¡c");
+        });
+        colType.setPrefWidth(120);
+
+        TableColumn<Wallet, String> colBalance = new TableColumn<>("Sá»‘ dÆ° kháº£ dá»¥ng");
+        colBalance.setCellValueFactory(cellData ->
+                new SimpleStringProperty(String.format("%,.0f VND", cellData.getValue().getBalance()))
+        );
+        colBalance.setPrefWidth(150);
+
+        tableWallets.getColumns().clear();
+        tableWallets.getColumns().addAll(colName, colType, colBalance);
+    }
+
+    private void loadTableData() {
+        walletList = FXCollections.observableArrayList(ExpenseManager.getInstance().getWallets());
+        tableWallets.setItems(walletList);
+    }
+
+    @FXML
+    public void handleAddWallet() {
+        try {
+            String name = txtName.getText().trim();
+            if (name.isEmpty()) throw new Exception("TÃªn vÃ­ khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+
+            double balance = Double.parseDouble(txtBalance.getText());
+
+            // ==========================================================
+            // LOGIC PHÃ’NG THá»¦ (DEFENSIVE PROGRAMMING): CHáº¶N TRÃ€N Sá»
+            // ==========================================================
+            if (balance < 0) {
+                throw new Exception("Sá»‘ dÆ° ban Ä‘áº§u khÃ´ng Ä‘Æ°á»£c Ã¢m!");
+            }
+            if (balance > 25_000_000_000_000_000.0) {
+                throw new Exception("Sá»‘ dÆ° quÃ¡ lá»›n! Há»‡ thá»‘ng chá»‰ há»— trá»£ tá»‘i Ä‘a 25 Triá»‡u Tá»· VND (25,000,000,000,000,000).");
+            }
+
+            String type = cbType.getValue();
+            Wallet newWallet;
+
+            if ("Tiá»n máº·t".equals(type)) {
+                newWallet = new CashWallet(name, balance);
+            } else {
+                newWallet = new BankAccount(name, balance);
+            }
+
+            ExpenseManager.getInstance().addWallet(newWallet);
+            walletList.setAll(ExpenseManager.getInstance().getWallets());
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("ThÃ nh cÃ´ng");
+            alert.setHeaderText(null);
+            alert.setContentText("ÄÃ£ thÃªm vÃ­: " + name);
+            alert.showAndWait();
+
+            txtName.clear();
+            txtBalance.clear();
+
+        } catch (NumberFormatException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Lá»—i");
+            alert.setContentText("Sá»‘ dÆ° pháº£i lÃ  má»™t sá»‘ há»£p lá»‡ (KhÃ´ng chá»©a chá»¯ cÃ¡i hoáº·c kÃ½ tá»± Ä‘áº·c biá»‡t)!");
+            alert.showAndWait();
+        } catch (Exception e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Lá»—i");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\enums\Period.java ===
+========================================
+
+package com.expensemanager.enums;
+
+public enum Period {
+    DAILY,
+    WEEKLY,
+    MONTHLY,
+    YEARLY
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\enums\TransactionType.java ===
+========================================
+
+package com.expensemanager.enums;
+
+public enum TransactionType {
+    INCOME,
+    EXPENSE
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\BankAccount.java ===
+========================================
+
+package com.expensemanager.model;
+
+public class BankAccount extends Wallet {
+    public BankAccount(String name, double balance) {
+        super(name, balance);
+    }
+
+    @Override
+    public void deposit(double amount) {
+        setBalance(getBalance() + amount);
+    }
+
+    @Override
+    public void withdraw(double amount) throws Exception {
+        if (getBalance() < amount) {
+            throw new Exception("Sá»‘ dÆ° trong tÃ i khoáº£n ngÃ¢n hÃ ng khÃ´ng Ä‘á»§!");
+        }
+        setBalance(getBalance() - amount);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Budget.java ===
+========================================
+
+package com.expensemanager.model;
+
+public class Budget {
+    private String category;
+    private double limit;
+    private String period;
+
+    public Budget(String category, double limit, String period) {
+        this.category = category;
+        this.limit = limit;
+        this.period = period;
+    }
+
+    // HÃ m kiá»ƒm tra xem sá»‘ tiá»n chi tiÃªu Ä‘Ã£ vÆ°á»£t ngÃ¢n sÃ¡ch chÆ°a
+    public boolean isExceeded(double spent) {
+        return spent > limit;
+    }
+
+    // CÃ¡c hÃ m Getter vÃ  Setter
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public double getLimit() {
+        return limit;
+    }
+
+    public void setLimit(double limit) {
+        this.limit = limit;
+    }
+
+    public String getPeriod() {
+        return period;
+    }
+
+    public void setPeriod(String period) {
+        this.period = period;
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\CashWallet.java ===
+========================================
+
+package com.expensemanager.model;
+
+public class CashWallet extends Wallet {
+    public CashWallet(String name, double balance) {
+        super(name, balance);
+    }
+
+    @Override
+    public void deposit(double amount) {
+        setBalance(getBalance() + amount);
+    }
+
+    @Override
+    public void withdraw(double amount) throws Exception {
+        if (getBalance() < amount) {
+            throw new Exception("Sá»‘ dÆ° trong vÃ­ tiá»n máº·t khÃ´ng Ä‘á»§ Ä‘á»ƒ chi tiÃªu!");
+        }
+        setBalance(getBalance() - amount);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Category.java ===
+========================================
+
+package com.expensemanager.model;
+
+import com.expensemanager.enums.TransactionType;
+
+public class Category {
+    private String name;
+    private TransactionType type;
+
+    public Category(String name, TransactionType type) {
+        this.name = name;
+        this.type = type;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    // HÃ m tiá»‡n Ã­ch Ä‘á»ƒ hiá»ƒn thá»‹ chá»¯ "Thu" hoáº·c "Chi" lÃªn báº£ng thay vÃ¬ tiáº¿ng Anh
+    public String getTypeName() {
+        return type == TransactionType.INCOME ? "Thu" : "Chi";
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Expense.java ===
+========================================
+
+package com.expensemanager.model;
+
+import com.expensemanager.enums.TransactionType;
+import java.time.LocalDate;
+
+public class Expense extends Transaction {
+    private String paymentMethod;
+
+    public Expense(String id, double amount, LocalDate date, String note, String category, String wallet, String paymentMethod) {
+        super(id, amount, date, note, category, wallet);
+        this.paymentMethod = paymentMethod;
+    }
+
+    public Expense(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String paymentMethod) {
+        super(id, amount, currency, date, note, category, wallet);
+        this.paymentMethod = paymentMethod;
+    }
+
+    public String getPaymentMethod() { return paymentMethod; }
+
+    @Override
+    public TransactionType getType() { return TransactionType.EXPENSE; }
+
+    @Override
+    public double getSignedAmount() { return -getAmount(); }
+
+    @Override
+    public String toString() {
+        return super.toString() + " | PhÆ°Æ¡ng thá»©c: " + paymentMethod;
+    }
+
+    // HÃ m tÃ­ch há»£p kiá»ƒm tra vÆ°á»£t ngÃ¢n sÃ¡ch theo yÃªu cáº§u Issue #5 (ÄÃ£ chuyá»ƒn vÃ o trong class)
+    public boolean isBudgetExceeded(Budget budget, double currentTotalSpent) {
+        if (budget == null) {
+            return false;
+        }
+        // TÃ­nh tá»•ng tiá»n chi tiÃªu sau khi cá»™ng thÃªm khoáº£n chi nÃ y
+        double newTotalSpent = currentTotalSpent + this.getAmount();
+        return budget.isExceeded(newTotalSpent);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Income.java ===
+========================================
+
+package com.expensemanager.model;
+
+import com.expensemanager.enums.TransactionType;
+import java.time.LocalDate;
+
+public class Income extends Transaction {
+    private String source;
+
+    public Income(String id, double amount, LocalDate date, String note, String category, String wallet, String source) {
+        super(id, amount, date, note, category, wallet);
+        this.source = source;
+    }
+
+    public Income(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String source) {
+        super(id, amount, currency, date, note, category, wallet);
+        this.source = source;
+    }
+
+    public String getSource() { return source; }
+
+    @Override
+    public TransactionType getType() { return TransactionType.INCOME; }
+
+    @Override
+    public double getSignedAmount() { return getAmount(); }
+
+    @Override
+    public String toString() {
+        return super.toString() + " | Nguá»“n thu: " + source;
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\RecurringExpense.java ===
+========================================
+
+package com.expensemanager.model;
+
+import com.expensemanager.enums.Period;
+import java.time.LocalDate;
+
+public class RecurringExpense extends Expense {
+    private Period period;
+
+    public RecurringExpense(String id, double amount, LocalDate date, String note, String category, String wallet, String paymentMethod, Period period) {
+        super(id, amount, date, note, category, wallet, paymentMethod);
+        this.period = period;
+    }
+
+    public RecurringExpense(String id, double amount, String currency, LocalDate date, String note, String category, String wallet, String paymentMethod, Period period) {
+        super(id, amount, currency, date, note, category, wallet, paymentMethod);
+        this.period = period;
+    }
+
+    public Period getPeriod() { return period; }
+
+    public LocalDate nextDueDate() {
+        // ÄÃ£ sá»­a: Pháº£i dÃ¹ng getDate() thay vÃ¬ gá»i trá»±c tiáº¿p biáº¿n date cá»§a lá»›p cha[cite: 3].
+        if (getDate() == null) return null;
+        switch (period) {
+            case DAILY:   return getDate().plusDays(1);
+            case WEEKLY:  return getDate().plusWeeks(1);
+            case MONTHLY: return getDate().plusMonths(1);
+            case YEARLY:  return getDate().plusYears(1);
+            default:      return getDate();
+        }
+    }
+
+    @Override
+    public String toString() {
+        return super.toString() + " (Chu ká»³: " + period + " - Háº¡n tiáº¿p theo vÃ o: " + nextDueDate() + ")";
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\SavingGoal.java ===
+========================================
+
+package com.expensemanager.model;
+
+import java.time.LocalDate;
+
+public class SavingGoal {
+    private String id;
+    private String name;          // tÃªn má»¥c tiÃªu,
+    private double targetAmount;  // sá»‘ tiá»n cáº§n Ä‘áº¡t
+    private double currentAmount; // sá»‘ tiá»n hiá»‡n cÃ³
+    private LocalDate deadline;   // ngÃ y háº¿t háº¡n
+
+    public SavingGoal(String id, String name, double targetAmount, LocalDate deadline) {
+        // constructor khá»Ÿi táº¡o
+        this.id = id;
+        this.name = name;
+        this.targetAmount = targetAmount;
+        this.currentAmount = 0;
+        this.deadline = deadline;
+    }
+
+    // Cá»™ng thÃªm tiá»n khi ngÆ°á»i dÃ¹ng trÃ­ch tá»« vÃ­ vÃ o má»¥c tiÃªu
+    public void addAmount(double amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Sá»‘ tiá»n pháº£i lá»›n hÆ¡n 0");
+        }
+        this.currentAmount += amount;
+        if (this.currentAmount > this.targetAmount) {
+            this.currentAmount = this.targetAmount; // khÃ´ng vÆ°á»£t quÃ¡ má»¥c tiÃªu
+        }
+    }
+
+    // TÃ­nh pháº§n trÄƒm hoÃ n thÃ nh
+    public double getProgressPercentage() {
+        if (targetAmount <= 0) return 0;
+        return Math.min(100.0, (currentAmount / targetAmount) * 100);
+    }
+
+    public boolean isCompleted() {
+        return currentAmount >= targetAmount;
+    }
+
+    public boolean isExpired() {
+        return LocalDate.now().isAfter(deadline) && !isCompleted();
+    }
+
+    // Getter/Setter
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public double getTargetAmount() { return targetAmount; }
+    public void setTargetAmount(double targetAmount) { this.targetAmount = targetAmount; }
+
+    public double getCurrentAmount() { return currentAmount; }
+    public void setCurrentAmount(double currentAmount) { this.currentAmount = currentAmount; }
+
+    public LocalDate getDeadline() { return deadline; }
+    public void setDeadline(LocalDate deadline) { this.deadline = deadline; }
+
+    @Override
+    public String toString() {
+        return String.format("%s: %.0f/%.0f (%.1f%%)", name, currentAmount, targetAmount, getProgressPercentage());
+    }
+
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Transaction.java ===
+========================================
+
+package com.expensemanager.model;
+
+import com.expensemanager.enums.TransactionType;
+import java.time.LocalDate;
+
+public abstract class Transaction {
+    private String id;
+    private double amount;
+    private LocalDate date;
+    private String note;
+    private String category;
+    private String wallet;
+    private String currency;
+    private double amountInVND;
+
+    public Transaction(String id, double amount, LocalDate date, String note, String category, String wallet) {
+        this(id, amount, "VND", date, note, category, wallet);
+    }
+
+    public Transaction(String id, double amount, String currency, LocalDate date, String note, String category, String wallet) {
+        this.id = id;
+        this.amount = amount;
+        this.currency = (currency != null) ? currency.toUpperCase() : "VND";
+        this.date = date;
+        this.note = note;
+        this.category = category;
+        this.wallet = wallet;
+
+        // ÄÃ£ XÃ“A lá»‡nh gá»i API ExchangeRateService á»Ÿ Ä‘Ã¢y Ä‘á»ƒ tÃ´n trá»ng mÃ´ hÃ¬nh MVC[cite: 3].
+        // Viá»‡c gá»i máº¡ng sáº½ Ä‘Æ°á»£c chuyá»ƒn ra ngoÃ i (Controller/Service).
+        this.amountInVND = amount;
+    }
+
+    // --- Getters vÃ  Setters ---
+    public String getId() { return id; }
+    public double getAmount() { return amount; }
+    public LocalDate getDate() { return date; }
+    public String getNote() { return note; }
+    public String getCategory() { return category; }
+    public String getWallet() { return wallet; }
+    public String getCurrency() { return currency; }
+    public double getAmountInVND() { return amountInVND; }
+
+    public void setAmountInVND(double amountInVND) {
+        this.amountInVND = amountInVND;
+    }
+
+    public abstract TransactionType getType();
+    public abstract double getSignedAmount();
+
+    @Override
+    public String toString() {
+        return String.format("[%s] ID: %s | Sá»‘ tiá»n: %,.0f %s | NgÃ y: %s | Danh má»¥c: %s | VÃ­: %s | Ghi chÃº: %s",
+                getType(), id, amount, currency, date, category, wallet, note);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\User.java ===
+========================================
+
+package com.expensemanager.model;
+
+public class User {
+    // Khá»Ÿi táº¡o cÃ¡c tham sá»‘ username, pass, salt
+    private String username;
+    private String passwordHash;
+    private String salt;
+
+    public User(String username, String passwordHash, String salt) {
+        // Constructor cÃ³ tham sá»‘
+        this.username  = username;
+        this.passwordHash = passwordHash;
+        this.salt = salt;
+    }
+
+    // getter vÃ  setter
+    public String getUsername() { return this.username;}
+    public void setUsername(String username) {this.username = username;}
+
+    public String getPasswordHash() { return passwordHash;}
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash;}
+
+    public String getSalt() { return salt;}
+    public void setSalt(String salt) { this.salt = salt;}
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\model\Wallet.java ===
+========================================
+
+package com.expensemanager.model;
+
+/**
+ * Lá»›p trá»«u tÆ°á»£ng Ä‘á»‹nh nghÄ©a cáº¥u trÃºc chung cho cÃ¡c loáº¡i VÃ­/TÃ i khoáº£n.
+ */
+public abstract class Wallet {
+    // Äáº£m báº£o tÃ­nh Ä‘Ã³ng gÃ³i báº±ng private
+    private String name;
+    private double balance;
+
+    public Wallet(String name, double balance) {
+        this.name = name;
+        this.balance = balance;
+    }
+
+    // CÃ¡c Getter vÃ  Setter
+    public String getName() {
+        return name;
+    }
+
+    public double getBalance() {
+        return balance;
+    }
+
+    protected void setBalance(double balance) {
+        this.balance = balance;
+    }
+
+    // CÃ¡c phÆ°Æ¡ng thá»©c trá»«u tÆ°á»£ng báº¯t buá»™c cÃ¡c lá»›p con (CashWallet, BankAccount...) pháº£i tá»± triá»ƒn khai
+    public abstract void deposit(double amount);
+
+    public abstract void withdraw(double amount) throws Exception;
+
+    @Override
+    public String toString() {
+        return String.format("VÃ­: %s | Sá»‘ dÆ°: %,.0f VND", name, balance);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\AuthService.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.expensemanager.model.User;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+
+import java.io.*;
+import java.lang.reflect.Type;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.*;
+
+public class AuthService {
+    // thiáº¿t láº­p tham sá»‘ Ä‘áº§u vÃ o
+    private static final String USERS_FILE = "data/users.json"; //
+    private final Gson gson = new Gson();
+    private List<User> users;
+
+    public AuthService() {
+        this.users = loadUsers();
+    }
+
+    private List<User> loadUsers() {
+    try {
+        File file = new File(USERS_FILE);
+        if (!file.exists()) return new ArrayList<>();
+
+        try (Reader reader = new FileReader(file)) {
+            Type listType = new TypeToken<ArrayList<User>>() {
+            }.getType();
+            List<User> result = gson.fromJson(reader, listType);
+            return result != null ? result : new ArrayList<>();
+        }
+    } catch (IOException e) {
+            return new ArrayList<>();
+        }
+    }
+
+    // ÄÄƒng kÃ½ user má»›i
+    public boolean register(String username, String rawPassword) {
+        if (findUser(username) != null) {
+            return false;
+        }
+
+        String salt = generateSalt();
+        String hash = hashPassword(rawPassword, salt);
+        users.add(new User(username, hash, salt));
+        saveUsers();
+        return true;
+    }
+
+    private String generateSalt() {
+        SecureRandom random = new SecureRandom();
+        byte[] saltBytes = new byte[16];
+        random.nextBytes(saltBytes);
+        return Base64.getEncoder().encodeToString(saltBytes);
+    }
+
+    private  String hashPassword(String password, String salt) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(Base64.getDecoder().decode(salt));
+            byte[] hashedBytes = md.digest(password.getBytes());
+            return Base64.getEncoder().encodeToString(hashedBytes);
+        } catch (Exception e) {
+            throw new RuntimeException("Lá»—i khi hh máº­t kháº©u", e);
+        }
+    }
+
+    private User findUser(String username) {
+        return users.stream()
+                .filter(u -> u.getUsername().equals(username))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void saveUsers() {
+        try {
+            Files.createDirectories(Paths.get("data"));
+            try (Writer writer = new FileWriter(USERS_FILE)) {
+                gson.toJson(users, writer);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("KhÃ´ng thá»ƒ lÆ°u file ngÆ°á»i dÃ¹ng", e);
+        }
+    }
+
+    // ÄÄƒng nháº­p tÃ i khoáº£n , hÃ m boolean tráº£ vá» true náº¿u Ä‘Ãºng tÃ i khoáº£n vÃ  máº­t kháº©u
+    public boolean login(String username, String rawPassword) {
+        User user = findUser(username);
+        if (user == null) return false;
+        String hash = hashPassword(rawPassword, user.getSalt());
+        return hash.equals(user.getPasswordHash());
+    }
+
+    public String getUserDataFile(String username) {
+        return "data/" + username + "_transactions.csv";
+    }
+}
+
+
+
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\BillReminderService.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.expensemanager.model.RecurringExpense;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+
+public class BillReminderService {
+
+    /**
+     * QuÃ©t toÃ n bá»™ danh sÃ¡ch RecurringExpense vÃ  tráº£ vá» danh sÃ¡ch thÃ´ng bÃ¡o
+     * cÃ¡c hÃ³a Ä‘Æ¡n sáº¯p Ä‘áº¿n háº¡n trong vÃ²ng maxDays ngÃ y (3-5 ngÃ y).
+     */
+    public List<String> getUpcomingReminders(List<RecurringExpense> expenses, int maxDays) {
+        List<String> reminders = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+
+        if (expenses == null || expenses.isEmpty()) {
+            return reminders;
+        }
+
+        for (RecurringExpense expense : expenses) {
+            // Gá»i hÃ m nextDueDate() Ä‘Ã£ lÃ m tá»« Issue #8
+            LocalDate nextDue = expense.nextDueDate();
+
+            if (nextDue != null) {
+                long daysRemaining = ChronoUnit.DAYS.between(today, nextDue);
+
+                // Lá»c hÃ³a Ä‘Æ¡n sáº¯p Ä‘áº¿n háº¡n trong vÃ²ng 0 -> maxDays ngÃ y
+                if (daysRemaining >= 0 && daysRemaining <= maxDays) {
+                    String name = (expense.getNote() != null && !expense.getNote().isEmpty())
+                            ? expense.getNote() : "HÃ³a Ä‘Æ¡n Ä‘á»‹nh ká»³";
+                    reminders.add(String.format("â€¢ Khoáº£n chi: %s - CÃ²n %d ngÃ y ná»¯a Ä‘áº¿n háº¡n (%s)",
+                            name, daysRemaining, nextDue));
+                }
+                // Cáº£nh bÃ¡o náº¿u hÃ³a Ä‘Æ¡n Ä‘Ã£ quÃ¡ háº¡n
+                else if (daysRemaining < 0) {
+                    String name = (expense.getNote() != null && !expense.getNote().isEmpty())
+                            ? expense.getNote() : "HÃ³a Ä‘Æ¡n Ä‘á»‹nh ká»³";
+                    reminders.add(String.format("â€¢ Khoáº£n chi: %s - ÄÃƒ QUÃ Háº N %d ngÃ y! (%s)",
+                            name, Math.abs(daysRemaining), nextDue));
+                }
+            }
+        }
+        return reminders;
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\EncryptionService.java ===
+========================================
+
+package com.expensemanager.service;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.Base64;
+
+public class EncryptionService {
+    // KhoÃ¡ mÃ£ hoÃ¡ máº­t kháº©u ngÆ°á»i dÃ¹ng, má»—i 1 ngÆ°á»i cÃ³ 1 khoÃ¡ riÃªng
+    private SecretKeySpec buildKey(String password) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        byte[] key = sha.digest(password.getBytes(StandardCharsets.UTF_8));
+        byte[] key16 = new byte[16];
+        System.arraycopy(key,0,key16,0,16);
+        return new SecretKeySpec(key16,"AES");
+    }
+
+    public void encryptToFile(String plainText, String password, String filePath) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES");
+        cipher.init(Cipher.ENCRYPT_MODE,buildKey(password));
+        byte[] encrypted = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+        Files.write(Paths.get(filePath), Base64.getEncoder().encode(encrypted));
+    }
+
+    public String decryptFromFile(String password, String filePath) throws Exception {
+        byte[] fileContent = Files.readAllBytes(Paths.get(filePath));
+        byte[] decoded = Base64.getDecoder().decode(fileContent);
+        Cipher cipher = Cipher.getInstance("AES");
+        cipher.init(Cipher.DECRYPT_MODE,buildKey(password));
+        byte[] decrypted = cipher.doFinal(decoded);
+        return new String(decrypted, StandardCharsets.UTF_8);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\ExchangeRateService.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.URI;
+import java.time.Duration;
+import java.util.Map;
+
+public class ExchangeRateService {
+    private static final String API_URL = "https://open.er-api.com/v6/latest/VND";
+
+    // Tá»· giÃ¡ dá»± phÃ²ng (1 VND = ... Ngoáº¡i tá»‡) dÃ¹ng khi rá»›t máº¡ng
+    private static final Map<String, Double> fallbackRates = Map.of(
+            "VND", 1.0,
+            "EUR", 0.000038,
+            "USD", 0.000039,
+            "JPY", 0.0064,
+            "KRW", 0.054
+    );
+
+    /**
+     * HÃ m quy Ä‘á»•i trá»±c tiáº¿p sá»‘ tiá»n tá»« Ngoáº¡i tá»‡ sang VND
+     */
+    public static double convertToVND(double amount, String currency) {
+        String currencyUpper = currency.toUpperCase();
+        if (currencyUpper.equals("VND")) return amount;
+
+        double rate = getRateFromAPI(currencyUpper);
+        if (rate == -1.0) {
+            System.err.println("Máº¥t káº¿t ná»‘i máº¡ng! DÃ¹ng tá»· giÃ¡ dá»± phÃ²ng.");
+            rate = fallbackRates.getOrDefault(currencyUpper, -1.0);
+        }
+        if (rate == -1.0) {
+            System.err.println("KhÃ´ng há»— trá»£ loáº¡i tiá»n tá»‡: " + currencyUpper);
+            return amount;
+        }
+        return amount / rate;
+    }
+
+    /**
+     * HÃ m láº¥y tá»· giÃ¡ quy Ä‘á»•i (1 Ngoáº¡i tá»‡ = bao nhiÃªu VND) Ä‘á»ƒ Controller sá»­ dá»¥ng
+     */
+    public static double getRate(String fromCurrency, String toCurrency) throws Exception {
+        if (fromCurrency.equalsIgnoreCase(toCurrency)) return 1.0;
+
+        // Gá»i hÃ m convertToVND cho 1 Ä‘Æ¡n vá»‹ ngoáº¡i tá»‡ Ä‘á»ƒ láº¥y ra tá»· giÃ¡ thá»±c táº¿
+        double converted = convertToVND(1.0, fromCurrency);
+        return converted;
+    }
+
+    /**
+     * HÃ m ngáº§m Ä‘á»‹nh gá»i API láº¥y tá»· giÃ¡
+     */
+    private static double getRateFromAPI(String currency) {
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(3))
+                    .build();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(API_URL))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() == 200) {
+                JsonObject rates = JsonParser.parseString(response.body())
+                        .getAsJsonObject()
+                        .getAsJsonObject("rates");
+
+                if (rates != null && rates.has(currency)) {
+                    return rates.get(currency).getAsDouble();
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Lá»—i khi call API: " + e.getMessage());
+        }
+        return -1.0;
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\ExpenseManager.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.expensemanager.enums.TransactionType;
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.Wallet;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+
+public class ExpenseManager {
+    // CÃ i Ä‘áº·t Singleton Pattern
+    private static ExpenseManager instance;
+
+    private List<Transaction> transactions;
+    private List<Wallet> wallets;
+
+    // Gá»™p chung cÃ¡c biáº¿n quáº£n lÃ½ má»›i vÃ o Ä‘Ã¢y
+    private List<com.expensemanager.model.Category> categories = new ArrayList<>();
+    private List<com.expensemanager.model.Budget> budgets = new ArrayList<>();
+
+    // KhÃ³a Constructor láº¡i
+    private ExpenseManager() {
+        this.transactions = new ArrayList<>();
+        this.wallets = new ArrayList<>();
+    }
+
+    public static ExpenseManager getInstance() {
+        if (instance == null) {
+            instance = new ExpenseManager();
+        }
+        return instance;
+    }
+
+    public void setTransactions(List<Transaction> transactions) {
+        this.transactions = (transactions != null) ? transactions : new ArrayList<>();
+    }
+
+    public List<Transaction> getTransactions() { return transactions; }
+    public List<Wallet> getWallets() { return wallets; }
+
+    public void validateData(double amount, String dateStr, double currentBalance, boolean isExpense) throws Exception {
+        if (amount <= 0) throw new IllegalArgumentException("Sá»‘ tiá»n giao dá»‹ch pháº£i lá»›n hÆ¡n 0!");
+        if (dateStr == null || dateStr.trim().isEmpty()) throw new IllegalArgumentException("NgÃ y thÃ¡ng khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+        try {
+            LocalDate.parse(dateStr);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("NgÃ y thÃ¡ng sai Ä‘á»‹nh dáº¡ng! Vui lÃ²ng nháº­p YYYY-MM-DD.");
+        }
+        if (isExpense && amount > currentBalance) {
+            throw new Exception("Sá»‘ tiá»n chi vÆ°á»£t quÃ¡ sá»‘ dÆ° hiá»‡n cÃ³ trong vÃ­!");
+        }
+    }
+
+    public boolean addTransaction(Transaction t, double currentBalance, boolean isExpense) throws Exception {
+        if (t == null) return false;
+        validateData(t.getAmount(), t.getDate().toString(), currentBalance, isExpense);
+        transactions.add(t);
+        return true;
+    }
+
+    public boolean removeTransaction(Transaction t) {
+        return transactions.remove(t);
+    }
+
+    // --- LOGIC THá»NG KÃŠ ---
+    public Map<String, Double> getStatisticsByCategory() {
+        Map<String, Double> res = new HashMap<>();
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE) {
+                String cate = t.getCategory();
+                res.put(cate, res.getOrDefault(cate, 0.0) + t.getAmountInVND());
+            }
+        }
+        return res;
+    }
+
+    public Map<String, Double> getTotalByMonth(TransactionType type) {
+        Map<String, Double> res = new HashMap<>();
+        for (Transaction t : transactions) {
+            if (t.getType() == type && t.getDate() != null) {
+                String monthKey = String.format("%d-%02d", t.getDate().getYear(), t.getDate().getMonthValue());
+                res.put(monthKey, res.getOrDefault(monthKey, 0.0) + t.getAmountInVND());
+            }
+        }
+        return res;
+    }
+
+    public Transaction getMinExpense() {
+        Transaction min = null;
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE) {
+                if (min == null || t.getAmountInVND() < min.getAmountInVND()) {
+                    min = t;
+                }
+            }
+        }
+        return min;
+    }
+
+    public List<Map.Entry<String, Double>> getTopExpensiveCategories() {
+        Map<String, Double> stats = getStatisticsByCategory();
+        List<Map.Entry<String, Double>> sortedList = new ArrayList<>(stats.entrySet());
+        sortedList.sort((o1, o2) -> Double.compare(o2.getValue(), o1.getValue()));
+        return sortedList;
+    }
+
+    // ==========================================
+    // --- Bá»” SUNG LOGIC CHO ISSUE 5: NGÃ‚N SÃCH ---
+    // ==========================================
+    public List<com.expensemanager.model.Budget> getBudgets() {
+        return budgets;
+    }
+
+    public void addBudget(com.expensemanager.model.Budget budget) throws Exception {
+        // Kiá»ƒm tra xem danh má»¥c nÃ y Ä‘Ã£ cÃ³ ngÃ¢n sÃ¡ch chÆ°a (Má»—i danh má»¥c chá»‰ cÃ³ 1 háº¡n má»©c)
+        for (com.expensemanager.model.Budget b : budgets) {
+            if (b.getCategory().equals(budget.getCategory())) {
+                throw new Exception("Danh má»¥c nÃ y Ä‘Ã£ Ä‘Æ°á»£c thiáº¿t láº­p ngÃ¢n sÃ¡ch! Vui lÃ²ng xÃ³a hoáº·c sá»­a cÃ¡i cÅ©.");
+            }
+        }
+        if (budget.getLimit() <= 0) {
+            throw new Exception("Háº¡n má»©c ngÃ¢n sÃ¡ch pháº£i lá»›n hÆ¡n 0!");
+        }
+        budgets.add(budget);
+    }
+
+    // HÃ m tiá»‡n Ã­ch: TÃ­nh tá»•ng sá»‘ tiá»n ÄÃƒ CHI cho má»™t danh má»¥c cá»¥ thá»ƒ
+    public double getSpentAmountByCategory(String category) {
+        double totalSpent = 0;
+        for (Transaction t : transactions) {
+            if (t.getType() == TransactionType.EXPENSE && t.getCategory().equals(category)) {
+                totalSpent += t.getAmount();
+            }
+        }
+        return totalSpent;
+    }
+
+    // ==========================================
+    // --- Bá»” SUNG LOGIC QUáº¢N LÃ VÃ (WALLET)  ---
+    // ==========================================
+    public void addWallet(Wallet wallet) throws Exception {
+        // Kiá»ƒm tra xem tÃªn vÃ­ Ä‘Ã£ tá»“n táº¡i chÆ°a Ä‘á»ƒ trÃ¡nh trÃ¹ng láº·p
+        for (Wallet w : wallets) {
+            if (w.getName().equalsIgnoreCase(wallet.getName())) {
+                throw new Exception("TÃªn vÃ­ nÃ y Ä‘Ã£ tá»“n táº¡i! Vui lÃ²ng chá»n tÃªn khÃ¡c.");
+            }
+        }
+        wallets.add(wallet);
+    }
+
+    // ==========================================
+    // --- Bá»” SUNG LOGIC QUáº¢N LÃ DANH Má»¤C     ---
+    // ==========================================
+    public List<com.expensemanager.model.Category> getCategories() {
+        // Náº¡p sáºµn vÃ i danh má»¥c máº·c Ä‘á»‹nh náº¿u danh sÃ¡ch Ä‘ang trá»‘ng
+        if (categories.isEmpty()) {
+            categories.add(new com.expensemanager.model.Category("LÆ°Æ¡ng", TransactionType.INCOME));
+            categories.add(new com.expensemanager.model.Category("QuÃ  táº·ng", TransactionType.INCOME));
+            categories.add(new com.expensemanager.model.Category("Ä‚n uá»‘ng", TransactionType.EXPENSE));
+            categories.add(new com.expensemanager.model.Category("Äi láº¡i", TransactionType.EXPENSE));
+            categories.add(new com.expensemanager.model.Category("Giáº£i trÃ­", TransactionType.EXPENSE));
+        }
+        return categories;
+    }
+
+    public void addCategory(com.expensemanager.model.Category category) throws Exception {
+        for (com.expensemanager.model.Category c : categories) {
+            if (c.getName().equalsIgnoreCase(category.getName()) && c.getType() == category.getType()) {
+                throw new Exception("Danh má»¥c nÃ y Ä‘Ã£ tá»“n táº¡i trong há»‡ thá»‘ng!");
+            }
+        }
+        categories.add(category);
+    }
+    // ==========================================================
+    // --- Bá»” SUNG LOGIC CHO ISSUE 13: Má»¤C TIÃŠU TIáº¾T KIá»†M     ---
+    // ==========================================================
+    private List<com.expensemanager.model.SavingGoal> savingGoals = new ArrayList<>();
+
+    public List<com.expensemanager.model.SavingGoal> getSavingGoals() {
+        return savingGoals;
+    }
+
+    public void addSavingGoal(com.expensemanager.model.SavingGoal goal) throws Exception {
+        for (com.expensemanager.model.SavingGoal g : savingGoals) {
+            if (g.getName().equalsIgnoreCase(goal.getName())) {
+                throw new Exception("Má»¥c tiÃªu tiáº¿t kiá»‡m nÃ y Ä‘Ã£ tá»“n táº¡i! Vui lÃ²ng chá»n tÃªn khÃ¡c.");
+            }
+        }
+        if (goal.getTargetAmount() <= 0) {
+            throw new Exception("Sá»‘ tiá»n má»¥c tiÃªu pháº£i lá»›n hÆ¡n 0!");
+        }
+        savingGoals.add(goal);
+    }
+
+    public void transferToSavingGoal(String goalName, String walletName, double amount) throws Exception {
+        if (amount <= 0) {
+            throw new Exception("Sá»‘ tiá»n trÃ­ch vÃ o má»¥c tiÃªu pháº£i lá»›n hÆ¡n 0!");
+        }
+
+        // 1. TÃ¬m VÃ­ thanh toÃ¡n
+        Wallet sourceWallet = null;
+        for (Wallet w : wallets) {
+            if (w.getName().equals(walletName)) {
+                sourceWallet = w;
+                break;
+            }
+        }
+        if (sourceWallet == null) throw new Exception("KhÃ´ng tÃ¬m tháº¥y vÃ­ thanh toÃ¡n!");
+
+        // 2. TÃ¬m Má»¥c tiÃªu tiáº¿t kiá»‡m
+        com.expensemanager.model.SavingGoal targetGoal = null;
+        for (com.expensemanager.model.SavingGoal g : savingGoals) {
+            if (g.getName().equals(goalName)) {
+                targetGoal = g;
+                break;
+            }
+        }
+        if (targetGoal == null) throw new Exception("KhÃ´ng tÃ¬m tháº¥y má»¥c tiÃªu tiáº¿t kiá»‡m!");
+
+        // 3. Thá»±c hiá»‡n giao dá»‹ch
+        // LÆ°u Ã½: Lá»‡nh withdraw sáº½ tá»± Ä‘á»™ng nÃ©m ra Exception cháº·n láº¡i náº¿u vÃ­ khÃ´ng Ä‘á»§ tiá»n
+        sourceWallet.withdraw(amount);
+        targetGoal.addAmount(amount);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\CsvStorage.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.Expense;
+
+import java.io.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * CsvStorage triá»ƒn khai interface Storage.
+ */
+public class CsvStorage implements Storage {
+
+    private static final String CSV_HEADER = "Type,ID,Amount,Date,Category,Wallet,Note,ExtraField";
+
+    @Override
+    public void save(List<Transaction> transactions, String path) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(path))) {
+            writer.write(CSV_HEADER);
+            writer.newLine();
+
+            for (Transaction t : transactions) {
+                String extraField = (t instanceof Income) ? ((Income) t).getSource() : ((Expense) t).getPaymentMethod();
+                String line = String.join(",",
+                        t.getType().toString(),
+                        t.getId(),
+                        String.valueOf(t.getAmount()),
+                        t.getDate().toString(),
+                        escapeCsv(t.getCategory()),
+                        escapeCsv(t.getWallet()),
+                        escapeCsv(t.getNote()),
+                        escapeCsv(extraField)
+                );
+                writer.write(line);
+                writer.newLine();
+            }
+            System.out.println(" [Storage] Ghi file CSV thÃ nh cÃ´ng: " + path);
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i ghi file CSV: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<Transaction> load(String path) {
+        List<Transaction> list = new ArrayList<>();
+        File file = new File(path);
+
+        if (!file.exists()) {
+            System.out.println(" [Storage] File " + path + " chÆ°a tá»“n táº¡i. Khá»Ÿi táº¡o file rá»—ng");
+            try {
+                if (file.createNewFile()) {
+                    try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                        writer.write(CSV_HEADER);
+                        writer.newLine();
+                    }
+                }
+            } catch (IOException e) {
+                System.err.println(" [Storage] Lá»—i khá»Ÿi táº¡o file rá»—ng: " + e.getMessage());
+                return list;
+            }
+            return list;
+        }
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line = reader.readLine();
+
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+
+                String[] data = line.split(",", -1);
+                if (data.length < 8) continue;
+
+                try {
+                    String typeStr = data[0];
+                    String id = data[1];
+                    double amount = Double.parseDouble(data[2]);
+                    LocalDate date = LocalDate.parse(data[3]);
+                    String category = unescapeCsv(data[4]);
+                    String wallet = unescapeCsv(data[5]);
+                    String note = unescapeCsv(data[6]);
+                    String extraField = unescapeCsv(data[7]);
+
+                    if ("INCOME".equalsIgnoreCase(typeStr)) {
+                        list.add(new Income(id, amount, date, note, category, wallet, extraField));
+                    } else if ("EXPENSE".equalsIgnoreCase(typeStr)) {
+                        list.add(new Expense(id, amount, date, note, category, wallet, extraField));
+                    }
+                } catch (Exception e) {
+                    System.err.println(" [Storage] Bá» qua dÃ²ng lá»—i: " + line);
+                }
+            }
+            System.out.println(" [Storage] Äá»c dá»¯ liá»‡u tá»« file CSV thÃ nh cÃ´ng!");
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi Ä‘á»c file CSV: " + e.getMessage());
+        }
+        return list;
+    }
+
+    private String escapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace(",", "\\,");
+    }
+
+    private String unescapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace("\\,", ",");
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\JsonStorage.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import com.expensemanager.model.Transaction;
+
+import java.io.*;
+import java.lang.reflect.Type;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public class JsonStorage implements Storage {
+    private final Gson gson;
+
+    public JsonStorage() {
+        // ÄÃ£ xÃ³a má»› Anonymous Class lá»™n xá»™n cÅ©.
+        // ÄÄƒng kÃ½ TransactionAdapter cá»§a Minh vÃ  thÃªm Adapter cho LocalDate.
+        this.gson = new GsonBuilder()
+                .registerTypeAdapter(Transaction.class, new TransactionAdapter())
+                .registerTypeAdapter(LocalDate.class, (JsonSerializer<LocalDate>) (src, typeOfSrc, context) -> new JsonPrimitive(src.toString()))
+                .registerTypeAdapter(LocalDate.class, (JsonDeserializer<LocalDate>) (json, typeOfT, context) -> LocalDate.parse(json.getAsString()))
+                .setPrettyPrinting()
+                .create();
+    }
+
+    @Override
+    public void save(List<Transaction> transactions, String path) {
+        try (Writer writer = new FileWriter(path)) {
+            gson.toJson(transactions, writer);
+            System.out.println(" [Storage] Ghi file JSON thÃ nh cÃ´ng: " + path);
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi ghi file JSON: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<Transaction> load(String path) {
+        File file = new File(path);
+        if (!file.exists()) {
+            System.out.println(" [Storage] Khá»Ÿi táº¡o file JSON má»›i");
+            save(new ArrayList<>(), path);
+            return new ArrayList<>();
+        }
+
+        try (Reader reader = new FileReader(file)) {
+            Type listType = new TypeToken<ArrayList<Transaction>>() {}.getType();
+            List<Transaction> temp = gson.fromJson(reader, listType);
+            return temp != null ? temp : new ArrayList<>();
+        } catch (IOException e) {
+            System.err.println(" [Storage] Lá»—i khi Ä‘á»c file JSON: " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\SecureCsvStorage.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.expensemanager.model.Transaction;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.Expense;
+import com.expensemanager.service.EncryptionService;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.io.File;
+
+/**
+ * Lá»›p lÆ°u trá»¯ CSV cÃ³ tÃ­ch há»£p mÃ£ hÃ³a AES Ä‘á»ƒ báº£o máº­t dá»¯ liá»‡u ngÆ°á»i dÃ¹ng.
+ */
+public class SecureCsvStorage implements Storage {
+
+    private static final String CSV_HEADER = "Type,ID,Amount,Date,Category,Wallet,Note,ExtraField";
+
+    // Máº­t kháº©u cá»§a User Ä‘ang Ä‘Äƒng nháº­p dÃ¹ng lÃ m chÃ¬a khÃ³a mÃ£ hÃ³a
+    private final String password;
+    private final EncryptionService encryptionService;
+
+    /**
+     * Khá»Ÿi táº¡o SecureCsvStorage báº¯t buá»™c pháº£i cÃ³ máº­t kháº©u Ä‘á»ƒ lÃ m key giáº£i mÃ£.
+     */
+    public SecureCsvStorage(String password) {
+        this.password = password;
+        this.encryptionService = new EncryptionService();
+    }
+
+    @Override
+    public void save(List<Transaction> transactions, String path) {
+        StringBuilder csvContent = new StringBuilder();
+        // Ghi dÃ²ng tiÃªu Ä‘á»
+        csvContent.append(CSV_HEADER).append("\n");
+
+        for (Transaction t : transactions) {
+            String extraField = (t instanceof Income) ? ((Income) t).getSource() : ((Expense) t).getPaymentMethod();
+
+            String line = String.join(",",
+                    t.getType().toString(),
+                    t.getId(),
+                    String.valueOf(t.getAmount()),
+                    t.getDate().toString(),
+                    escapeCsv(t.getCategory()),
+                    escapeCsv(t.getWallet()),
+                    escapeCsv(t.getNote()),
+                    escapeCsv(extraField)
+            );
+            csvContent.append(line).append("\n");
+        }
+
+        // Gá»i hÃ m mÃ£ hÃ³a toÃ n bá»™ chuá»—i CSV vÃ  ghi ra file
+        try {
+            encryptionService.encryptToFile(csvContent.toString(), password, path);
+            System.out.println(" [Secure Storage] ÄÃ£ mÃ£ hÃ³a vÃ  lÆ°u file CSV an toÃ n: " + path);
+        } catch (Exception e) {
+            System.err.println(" [Secure Storage] Lá»—i mÃ£ hÃ³a khi ghi file: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<Transaction> load(String path) {
+        List<Transaction> list = new ArrayList<>();
+        File file = new File(path);
+
+        if (!file.exists()) {
+            System.out.println(" [Secure Storage] File chÆ°a tá»“n táº¡i, tráº£ vá» danh sÃ¡ch rá»—ng.");
+            return list;
+        }
+
+        try {
+            // Giáº£i mÃ£ file thÃ nh chuá»—i vÄƒn báº£n thuáº§n tÃºy
+            String plainTextCsv = encryptionService.decryptFromFile(password, path);
+
+            // Cáº¯t chuá»—i thÃ nh tá»«ng dÃ²ng
+            String[] lines = plainTextCsv.split("\n");
+
+            // VÃ²ng láº·p bá» qua dÃ²ng Ä‘áº§u tiÃªn (header)
+            for (int i = 1; i < lines.length; i++) {
+                String line = lines[i].trim();
+                if (line.isEmpty()) continue;
+
+                String[] data = line.split(",", -1);
+                if (data.length < 8) continue;
+
+                try {
+                    String typeStr = data[0];
+                    String id = data[1];
+                    double amount = Double.parseDouble(data[2]);
+                    LocalDate date = LocalDate.parse(data[3]);
+                    String category = unescapeCsv(data[4]);
+                    String wallet = unescapeCsv(data[5]);
+                    String note = unescapeCsv(data[6]);
+                    String extraField = unescapeCsv(data[7]);
+
+                    if ("INCOME".equalsIgnoreCase(typeStr)) {
+                        list.add(new Income(id, amount, date, note, category, wallet, extraField));
+                    } else if ("EXPENSE".equalsIgnoreCase(typeStr)) {
+                        list.add(new Expense(id, amount, date, note, category, wallet, extraField));
+                    }
+                } catch (Exception e) {
+                    System.err.println(" [Secure Storage] Bá» qua dÃ²ng bá»‹ lá»—i Ä‘á»‹nh dáº¡ng.");
+                }
+            }
+            System.out.println(" [Secure Storage] Giáº£i mÃ£ vÃ  Ä‘á»c dá»¯ liá»‡u thÃ nh cÃ´ng!");
+        } catch (Exception e) {
+            System.err.println(" [Secure Storage] Lá»—i giáº£i mÃ£! CÃ³ thá»ƒ sai máº­t kháº©u hoáº·c file bá»‹ há»ng: " + e.getMessage());
+        }
+
+        return list;
+    }
+
+    private String escapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace(",", "\\,");
+    }
+
+    private String unescapeCsv(String val) {
+        if (val == null) return "";
+        return val.replace("\\,", ",");
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\Storage.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.expensemanager.model.Transaction;
+import java.util.List;
+
+public interface Storage {
+    void save(List<Transaction> transactions, String path);
+    List<Transaction> load(String path);
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\TransactionAdapter.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.google.gson.*;
+import com.expensemanager.model.Expense;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.RecurringExpense;
+import com.expensemanager.model.Transaction;
+import java.lang.reflect.Type;
+
+public class TransactionAdapter implements JsonSerializer<Transaction>, JsonDeserializer<Transaction> {
+    private static final String CLASS_TYPE_KEY = "classType";
+    private static final String TYPE_INCOME = "INCOME";
+    private static final String TYPE_RECURRING = "RECURRING";
+    private static final String TYPE_EXPENSE = "EXPENSE";
+
+    @Override
+    public JsonElement serialize(Transaction src, Type typeOfSrc, JsonSerializationContext context) {
+        JsonObject jsonObject;
+        if (src instanceof RecurringExpense) {
+            jsonObject = context.serialize(src, RecurringExpense.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_RECURRING);
+        } else if (src instanceof Expense) {
+            jsonObject = context.serialize(src, Expense.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_EXPENSE);
+        } else if (src instanceof Income) {
+            jsonObject = context.serialize(src, Income.class).getAsJsonObject();
+            jsonObject.addProperty(CLASS_TYPE_KEY, TYPE_INCOME);
+        } else {
+            jsonObject = context.serialize(src, Transaction.class).getAsJsonObject();
+        }
+        return jsonObject;
+    }
+
+    @Override
+    public Transaction deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
+        JsonObject jsonObject = json.getAsJsonObject();
+        if (!jsonObject.has(CLASS_TYPE_KEY)) {
+            throw new JsonParseException("Khong tim thay thuoc tinh '" + CLASS_TYPE_KEY + "'.");
+        }
+        String classType = jsonObject.get(CLASS_TYPE_KEY).getAsString();
+        switch (classType) {
+            case TYPE_INCOME: return context.deserialize(json, Income.class);
+            case TYPE_RECURRING: return context.deserialize(json, RecurringExpense.class);
+            case TYPE_EXPENSE: return context.deserialize(json, Expense.class);
+            default: throw new JsonParseException("Class con khong hop le: " + classType);
+        }
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\view\Launcher.java ===
+========================================
+
+package com.expensemanager.view;
+
+/**
+ * Lá»›p má»“i Ä‘á»ƒ khá»Ÿi Ä‘á»™ng JavaFX.
+ */
+public class Launcher {
+
+    /**
+     * Äiá»ƒm má»“i khá»Ÿi cháº¡y chÆ°Æ¡ng trÃ¬nh.
+     */
+    public static void main(String[] args) {
+        MainApp.main(args);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\view\MainApp.java ===
+========================================
+
+package com.expensemanager.view;
+
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import javafx.concurrent.Task;
+
+import com.expensemanager.storage.CsvStorage;
+import com.expensemanager.service.ExpenseManager;
+
+public class MainApp extends Application {
+
+    @Override
+    public void start(Stage primaryStage) throws Exception {
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/LoginView.fxml"));
+        Scene scene = new Scene(root, 1000, 700);
+        primaryStage.setTitle("Pháº§n Má»m Quáº£n LÃ½ Chi TiÃªu (Expense Manager)");
+        primaryStage.setScene(scene);
+        primaryStage.show();
+    }
+
+    @Override
+    public void stop() throws Exception {
+        System.out.println("Console log: ÄÃ³ng á»©ng dá»¥ng! KÃ­ch hoáº¡t lÆ°u dá»¯ liá»‡u...");
+
+        Task<Void> saveTask = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                CsvStorage storage = new CsvStorage();
+                Thread.sleep(1000);
+
+                // Sá»¬A: Láº¥y dá»¯ liá»‡u tháº­t tá»« NÃ£o bá»™ Ä‘á»ƒ ghi Ä‘Ã¨ xuá»‘ng file
+                storage.save(ExpenseManager.getInstance().getTransactions(), "transactions.csv");
+
+                System.out.println("Console log: LÆ°u ngáº§m thÃ nh cÃ´ng!");
+                return null;
+            }
+        };
+
+        Thread saveThread = new Thread(saveTask);
+        saveThread.start();
+        saveThread.join(3000);
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\css\style.css ===
+========================================
+
+/* ========================================= */
+/* CSS TRANG ÄIá»‚M CHO MÃ€N HÃŒNH LOGIN         */
+/* ========================================= */
+.login-container {
+    -fx-background-color: #f4f6f8;
+}
+
+.login-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c3e50;
+}
+
+.rounded-input {
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-color: #dcdde1;
+    -fx-padding: 8px;
+    -fx-font-size: 14px;
+}
+
+.btn-primary {
+    -fx-background-color: #3498db;
+    -fx-text-fill: white;
+    -fx-background-radius: 20px;
+    -fx-padding: 8px 20px;
+    -fx-cursor: hand;
+}
+.btn-primary:hover {
+    -fx-background-color: #2980b9;
+}
+
+.btn-secondary {
+    -fx-background-color: #ecf0f1;
+    -fx-text-fill: #2c3e50;
+    -fx-background-radius: 20px;
+    -fx-padding: 8px 20px;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover {
+    -fx-background-color: #bdc3c7;
+}
+
+.error-label {
+    -fx-text-fill: #e74c3c;
+    -fx-font-size: 12px;
+}
+
+/* ========================================= */
+/* CSS TRANG ÄIá»‚M CHO GIAO DIá»†N CHÃNH        */
+/* ========================================= */
+.main-bg {
+    -fx-background-color: #F4F7FE;
+}
+
+.sidebar {
+    -fx-background-color: #FFFFFF;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.05), 10, 0, 2, 0);
+}
+
+.modern-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 20px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.05), 15, 0, 0, 5);
+    -fx-padding: 20px;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #A3AED0; 
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 15 10 20;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: #F4F7FE;
+    -fx-text-fill: #2B3674; 
+    -fx-background-radius: 10px;
+}
+
+.nav-button-active {
+    -fx-background-color: #4318FF; 
+    -fx-text-fill: #FFFFFF;
+    -fx-background-radius: 10px;
+}
+
+.table-view {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: transparent;
+}
+
+.table-view .column-header {
+    -fx-background-color: #F4F7FE; 
+    -fx-border-color: transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #A3AED0; 
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #E2E8F0 transparent; 
+    -fx-cell-size: 45px; 
+}
+
+.table-row-cell:hover {
+    -fx-background-color: #F4F7FE; 
+}
+
+.action-button {
+    -fx-background-color: #4318FF; 
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10px;
+    -fx-padding: 10 20 10 20;
+    -fx-cursor: hand;
+}
+
+.action-button:hover {
+    -fx-background-color: #2B3674; 
+}
+
+/* ========================================= */
+/* CSS TRANG ÄIá»‚M CHO BIá»‚U Äá»’ (ISSUE #9)     */
+/* ========================================= */
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.chart-legend {
+    -fx-background-color: transparent;
+    -fx-padding: 10px;
+}
+
+.chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}
+
+.chart-horizontal-grid-lines {
+    -fx-stroke: #e4e4e4;
+    -fx-stroke-dash-array: 4 4;
+}
+
+.axis-label, .axis {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-text-fill: #555555;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #E3EFFF; 
+    -fx-border-color: transparent transparent #A3AED0 transparent;
+}
+
+.table-row-cell:selected .text {
+    -fx-fill: #2B3674;
+    -fx-font-weight: bold;
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\BudgetView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.BudgetController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <Label text="Danh sÃ¡ch NgÃ¢n sÃ¡ch Ä‘Ã£ láº­p">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TableView fx:id="tableBudgets" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <!-- CÃ¡c cá»™t sáº½ Ä‘Æ°á»£c tá»± Ä‘á»™ng táº¡o trong Controller -->
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0" styleClass="modern-card">
+            <children>
+                <Label text="Thiáº¿t láº­p NgÃ¢n sÃ¡ch má»›i">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <Label text="Chá»n Danh má»¥c chi tiÃªu:" />
+                <ComboBox fx:id="cbCategory" maxWidth="1.7976931348623157E308" promptText="Chá»n danh má»¥c..." />
+
+                <Label text="Háº¡n má»©c (VND):" />
+                <TextField fx:id="txtLimit" promptText="VÃ­ dá»¥: 2000000" />
+
+                <Label text="Chu ká»³:" />
+                <ComboBox fx:id="cbPeriod" maxWidth="1.7976931348623157E308" promptText="Chá»n chu ká»³..." />
+
+                <HBox alignment="CENTER" prefHeight="60.0" prefWidth="200.0" spacing="10.0">
+                    <children>
+                        <Button mnemonicParsing="false" onAction="#handleAddBudget" styleClass="action-button" text="[ LÆ°u NgÃ¢n SÃ¡ch ]" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</HBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\CategoryView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.CategoryController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <Label text="Danh sÃ¡ch PhÃ¢n loáº¡i">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TableView fx:id="tableCategories" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <!-- Cá»™t tá»± Ä‘á»™ng sinh tá»« Controller -->
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0" styleClass="modern-card">
+            <children>
+                <Label text="ThÃªm / Cáº­p nháº­t Danh má»¥c">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <Label text="TÃªn danh má»¥c (VD: Tiá»n lÃ¬ xÃ¬, Mua sáº¯m):" />
+                <TextField fx:id="txtName" promptText="Nháº­p tÃªn..." />
+
+                <Label text="Thuá»™c loáº¡i:" />
+                <ComboBox fx:id="cbType" maxWidth="1.7976931348623157E308" promptText="Chá»n loáº¡i..." />
+
+                <!-- Bá»” SUNG NÃšT XÃ“A VÃ€O CÃ™NG HÃ€NG Vá»šI NÃšT THÃŠM -->
+                <HBox alignment="CENTER" prefHeight="60.0" prefWidth="200.0" spacing="10.0">
+                    <children>
+                        <Button mnemonicParsing="false" onAction="#handleAddCategory" styleClass="action-button" text="[ ThÃªm ]" />
+                        <Button mnemonicParsing="false" onAction="#handleDeleteCategory" styleClass="action-button" text="[ XÃ³a ]" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</HBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\DashboardView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.chart.PieChart?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<VBox minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="30.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.DashboardController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+
+        <!--   NÃšT XUáº¤T BÃO CÃO EXCEL   -->
+        <HBox alignment="CENTER_RIGHT">
+            <children>
+                <Button mnemonicParsing="false" onAction="#handleExportExcel" styleClass="action-button" style="-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-weight: bold;" text="ðŸ“¥ Xuáº¥t bÃ¡o cÃ¡o (Excel)" />
+            </children>
+        </HBox>
+
+        <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="20.0">
+            <children>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="Tá»”NG THU">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblTotalIncome" text="0 VND" textFill="#2ecc71">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="Tá»”NG CHI">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblTotalExpense" text="0 VND" textFill="#e74c3c">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label style="-ol-border-color: #A3AED0;" text="Sá» DÆ¯">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblBalance" text="0 VND" textFill="#3498db">
+                            <font>
+                                <Font name="System Bold" size="24.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+        <HBox prefHeight="100.0" prefWidth="200.0" spacing="20.0" VBox.vgrow="ALWAYS">
+            <children>
+                <VBox prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <HBox.margin>
+                        <Insets />
+                    </HBox.margin>
+                    <children>
+                        <BarChart fx:id="barChartMonth" title="Biáº¿n Ä‘á»™ng theo ThÃ¡ng" VBox.vgrow="ALWAYS">
+                            <xAxis>
+                                <CategoryAxis side="BOTTOM" />
+                            </xAxis>
+                            <yAxis>
+                                <NumberAxis side="LEFT" />
+                            </yAxis>
+                        </BarChart>
+                    </children>
+                </VBox>
+                <VBox prefHeight="200.0" prefWidth="100.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <PieChart fx:id="pieChartCategory" title="CÆ¡ cáº¥u Chi tiÃªu" VBox.vgrow="ALWAYS" />
+                    </children></VBox>
+            </children>
+        </HBox>
+        <!-- ========================================== -->
+        <!-- KHU Vá»°C THá»NG KÃŠ NÃ‚NG CAO (TOP & MIN EXPENSE)-->
+        <!-- ========================================== -->
+        <HBox prefHeight="150.0" prefWidth="200.0" spacing="20.0" VBox.vgrow="NEVER">
+            <children>
+                <VBox prefHeight="200.0" prefWidth="100.0" spacing="10.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label text="ðŸ† Báº£ng Xáº¿p Háº¡ng Äá»‘t Tiá»n (Top 3)">
+                            <font>
+                                <Font name="System Bold" size="16.0" />
+                            </font>
+                        </Label>
+                        <!-- VÃ¹ng nÃ y Ä‘á»ƒ nhÃ©t danh sÃ¡ch Top danh má»¥c báº±ng Java Code -->
+                        <VBox fx:id="vboxTopCategories" spacing="8.0" />
+                    </children>
+                </VBox>
+                <VBox prefHeight="200.0" prefWidth="100.0" spacing="10.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label text="ðŸ“‰ Khoáº£n Chi Nhá» Nháº¥t">
+                            <font>
+                                <Font name="System Bold" size="16.0" />
+                            </font>
+                        </Label>
+                        <Label fx:id="lblMinExpense" text="ChÆ°a cÃ³ dá»¯ liá»‡u" textFill="#e74c3c">
+                            <font>
+                                <Font name="System Bold" size="20.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+    </children>
+</VBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\LoginView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox spacing="15" alignment="CENTER" styleClass="login-container"
+      stylesheets="/css/style.css"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.expensemanager.controller.LoginController">
+    <padding>
+        <Insets top="40" right="40" bottom="40" left="40"/>
+    </padding>
+
+    <Label text="ÄÄƒng nháº­p" styleClass="login-title"/>
+
+    <TextField fx:id="usernameField" promptText="TÃªn Ä‘Äƒng nháº­p" styleClass="rounded-input"/>
+    <PasswordField fx:id="passwordField" promptText="Máº­t kháº©u" styleClass="rounded-input"/>
+
+    <Label fx:id="errorLabel" styleClass="error-label"/>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="ÄÄƒng nháº­p" onAction="#handleLogin" styleClass="btn-primary"/>
+        <Button text="ÄÄƒng kÃ½" onAction="#handleRegister" styleClass="btn-secondary"/>
+    </HBox>
+</VBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\MainLayout.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="600.0" prefWidth="900.0" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.MainController">
+    <left>
+        <VBox prefHeight="200.0" prefWidth="220.0" styleClass="sidebar" stylesheets="@../css/style.css" BorderPane.alignment="CENTER">
+            <children>
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
+                    <children>
+                        <ImageView fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
+                        <Label text="GiÃ ng A Háº£i" />
+                        <Label style="-fx-border-color: #A3AED0;" text="TrÆ°á»Ÿng nhÃ³m UET" />
+                    </children>
+                </VBox>
+                <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Tá»•ng quan (Dashboard)" />
+                <Button fx:id="btnTransaction" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quáº£n lÃ½ Giao dá»‹ch" />
+                <Button fx:id="btnBudget" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quáº£n lÃ½ NgÃ¢n sÃ¡ch" />
+                <Button fx:id="btnWallet" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quáº£n lÃ½ VÃ­ tiá»n" />
+                <Button fx:id="btnCategory" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quáº£n lÃ½ Danh má»¥c" />
+
+                <!-- Bá»” SUNG NÃšT QUáº¢N LÃ Má»¤C TIÃŠU (ISSUE 13) -->
+                <Button fx:id="btnSavingGoal" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Quáº£n lÃ½ Má»¥c tiÃªu" />
+            </children>
+        </VBox>
+    </left>
+    <center>
+        <StackPane fx:id="contentArea" prefHeight="150.0" prefWidth="769.0" styleClass="main-bg" BorderPane.alignment="CENTER">
+            <children>
+                <ProgressIndicator fx:id="loadingSpinner" progress="0.0" />
+            </children></StackPane>
+    </center>
+</BorderPane>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\SavingGoalView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.SavingGoalController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <Label text="Danh sÃ¡ch Má»¥c tiÃªu Tiáº¿t kiá»‡m">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TableView fx:id="tableGoals" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <!-- Cá»™t sáº½ Ä‘Æ°á»£c map tá»« Controller -->
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0">
+            <children>
+                <!-- Khá»‘i 1: Form Táº¡o má»¥c tiÃªu má»›i -->
+                <VBox spacing="15.0" styleClass="modern-card">
+                    <children>
+                        <Label text="Táº¡o Má»¥c tiÃªu má»›i">
+                            <font>
+                                <Font name="System Bold" size="18.0" />
+                            </font>
+                        </Label>
+                        <TextField fx:id="txtName" promptText="TÃªn (VD: Mua laptop má»›i)" />
+                        <TextField fx:id="txtTargetAmount" promptText="Sá»‘ tiá»n cáº§n Ä‘áº¡t (VND)" />
+                        <DatePicker fx:id="dpDeadline" maxWidth="1.7976931348623157E308" promptText="NgÃ y háº¿t háº¡n" />
+                        <Button mnemonicParsing="false" onAction="#handleAddGoal" styleClass="action-button" text="[ ThÃªm Má»¥c tiÃªu ]" maxWidth="1.7976931348623157E308" />
+                    </children>
+                </VBox>
+
+                <!-- Khá»‘i 2: Form TrÃ­ch tiá»n tá»« VÃ­ -->
+                <VBox spacing="15.0" styleClass="modern-card" VBox.vgrow="ALWAYS">
+                    <children>
+                        <Label text="TrÃ­ch tiá»n vÃ o Má»¥c tiÃªu">
+                            <font>
+                                <Font name="System Bold" size="18.0" />
+                            </font>
+                        </Label>
+                        <ComboBox fx:id="cbGoal" maxWidth="1.7976931348623157E308" promptText="Chá»n má»¥c tiÃªu..." />
+                        <ComboBox fx:id="cbWallet" maxWidth="1.7976931348623157E308" promptText="RÃºt tá»« vÃ­ nÃ o..." />
+                        <TextField fx:id="txtTransferAmount" promptText="Sá»‘ tiá»n trÃ­ch (VND)" />
+                        <Button mnemonicParsing="false" onAction="#handleTransfer" styleClass="action-button" text="[ Chuyá»ƒn Tiá»n ]" maxWidth="1.7976931348623157E308" style="-fx-background-color: #2ecc71;" />
+                    </children>
+                </VBox>
+            </children>
+        </VBox>
+    </children>
+</HBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\TransactionView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.TransactionController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="15.0">
+                    <children>
+                        <Label text="Danh sÃ¡ch Giao dá»‹ch" minWidth="-Infinity">
+                            <font>
+                                <Font name="System Bold" size="18.0" />
+                            </font>
+                        </Label>
+                        <TextField fx:id="txtSearch" promptText="ðŸ” TÃ¬m danh má»¥c, ghi chÃº, sá»‘ tiá»n, ngÃ y..." style="-fx-background-radius: 10;" HBox.hgrow="ALWAYS" />
+                    </children>
+                </HBox>
+
+                <TableView fx:id="tableTransactions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0" styleClass="modern-card">
+            <children>
+                <Label text="ThÃªm Giao dá»‹ch má»›i">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+
+                <HBox spacing="10.0">
+                    <children>
+                        <TextField fx:id="txtAmount" promptText="Sá»‘ tiá»n (VÃ­ dá»¥: 50000)" HBox.hgrow="ALWAYS" />
+                        <ComboBox fx:id="cbCurrency" prefWidth="90.0" promptText="VND" />
+                    </children>
+                </HBox>
+
+                <DatePicker fx:id="dpDate" maxWidth="1.7976931348623157E308" />
+                <ComboBox fx:id="cbWallet" maxWidth="1.7976931348623157E308" promptText="Chá»n VÃ­ thanh toÃ¡n..." />
+                <ComboBox fx:id="cbType" maxWidth="1.7976931348623157E308" promptText="Chá»n loáº¡i..." />
+                <ComboBox fx:id="cbCategory" maxWidth="1.7976931348623157E308" promptText="Chá»n danh má»¥c..." />
+                <TextField fx:id="tfNote" promptText="Nháº­p ghi chÃº (KhÃ´ng báº¯t buá»™c)..." />
+
+                <!-- Bá»” SUNG CHECKBOX GIAO Dá»ŠCH Äá»ŠNH Ká»² -->
+                <CheckBox fx:id="chkRecurring" mnemonicParsing="false" text="Láº·p láº¡i háº±ng thÃ¡ng (Tiá»n nhÃ , Internet...)" textFill="#555555" />
+
+                <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" spacing="10.0">
+                    <children>
+                        <Button fx:id="btnAdd" mnemonicParsing="false" onAction="#handleAddTransaction" styleClass="action-button" text="[ ThÃªm ]" />
+                        <Button fx:id="btnEdit" mnemonicParsing="false" onAction="#handleEditTransaction" styleClass="action-button" text="[ Sá»­a ]" />
+                        <Button fx:id="btnDelete" mnemonicParsing="false" onAction="#handleDeleteTransaction" styleClass="action-button" text="[ XÃ³a ]" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</HBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\resources\fxml\WalletView.fxml ===
+========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<HBox maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" spacing="20.0" styleClass="main-bg" stylesheets="@../css/style.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.expensemanager.controller.WalletController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox prefHeight="200.0" prefWidth="100.0" spacing="15.0" styleClass="modern-card" HBox.hgrow="ALWAYS">
+            <children>
+                <Label text="Danh sÃ¡ch Nguá»“n tiá»n (VÃ­)">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <TableView fx:id="tableWallets" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <!-- Cá»™t tá»± Ä‘á»™ng táº¡o tá»« Controller -->
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+        <VBox prefHeight="200.0" prefWidth="350.0" spacing="15.0" styleClass="modern-card">
+            <children>
+                <Label text="ThÃªm VÃ­ má»›i">
+                    <font>
+                        <Font name="System Bold" size="18.0" />
+                    </font>
+                </Label>
+                <Label text="TÃªn vÃ­ (VD: BIDV, Tiá»n máº·t, VÃ­ Momo):" />
+                <TextField fx:id="txtName" promptText="Nháº­p tÃªn vÃ­..." />
+
+                <Label text="Loáº¡i vÃ­:" />
+                <ComboBox fx:id="cbType" maxWidth="1.7976931348623157E308" promptText="Chá»n loáº¡i vÃ­..." />
+
+                <Label text="Sá»‘ dÆ° ban Ä‘áº§u (VND):" />
+                <TextField fx:id="txtBalance" promptText="VÃ­ dá»¥: 5000000" />
+
+                <HBox alignment="CENTER" prefHeight="60.0" prefWidth="200.0" spacing="10.0">
+                    <children>
+                        <Button mnemonicParsing="false" onAction="#handleAddWallet" styleClass="action-button" text="[ ThÃªm VÃ­ ]" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</HBox>
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\controller\ModelTest.java ===
+========================================
+
+package com.expensemanager.controller;
+
+public class ModelTest {
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\model\BudgetTest.java ===
+========================================
+
+package com.expensemanager.model;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class BudgetTest {
+
+    @Test
+    void testIsExceeded_UnderLimit() {
+        Budget budget = new Budget("Ä‚n uá»‘ng", 2000000.0, "MONTHLY");
+        assertFalse(budget.isExceeded(1500000.0));
+    }
+
+    @Test
+    void testIsExceeded_OverLimit() {
+        Budget budget = new Budget("Ä‚n uá»‘ng", 2000000.0, "MONTHLY");
+        assertTrue(budget.isExceeded(2500000.0));
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\model\ControllerTest.java ===
+========================================
+
+package com.expensemanager.model;
+
+public class ControllerTest {
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\model\WalletTest.java ===
+========================================
+
+package com.expensemanager.model;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class WalletTest {
+
+    @Test
+    public void testDepositCashWallet() {
+        CashWallet wallet = new CashWallet("VÃ­ tiá»n máº·t", 1000000);
+        wallet.deposit(500000);
+        assertEquals(1500000, wallet.getBalance());
+    }
+
+    @Test
+    public void testWithdrawCashWalletSuccess() throws Exception {
+        CashWallet wallet = new CashWallet("VÃ­ tiá»n máº·t",1000000);
+        wallet.withdraw(300000);
+        assertEquals(700000, wallet.getBalance());
+    }
+
+    @Test
+    public void testWithdrawCashWalletOverBalance() {
+        CashWallet wallet = new CashWallet("VÃ­ tiá»n máº·t", 500000);
+        Exception exception = assertThrows(Exception.class, () -> {
+            wallet.withdraw(800000);
+        });
+        assertEquals("Sá»‘ dÆ° trong vÃ­ tiá»n máº·t khÃ´ng Ä‘á»§ Ä‘á»ƒ chi tiÃªu!", exception.getMessage());
+    }
+
+    @Test
+    public void testBankAccountDeposit() {
+        BankAccount bank = new BankAccount("TÃ i khoáº£n TPBank", 2000000);
+        bank.deposit(500000);
+        assertEquals(2500000, bank.getBalance());
+    }
+
+    @Test
+    public void testBankAccountInsufficientBalance() {
+        BankAccount bank = new BankAccount("TÃ i khoáº£n TPBank", 1000000);
+        assertThrows(Exception.class, () -> {
+            bank.withdraw(1500000);
+        });
+        assertEquals(1000000, bank.getBalance());
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\BillReminderAndEdgeCaseTest.java ===
+========================================
+
+package com.expensemanager;
+
+import com.expensemanager.enums.Period;
+import com.expensemanager.model.RecurringExpense;
+import com.expensemanager.service.BillReminderService;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class BillReminderAndEdgeCaseTest {
+
+    @Test
+    public void testLeapYearDateHandling() {
+        LocalDate leapDate = LocalDate.of(2028, 2, 29);
+        LocalDate nextYearDate = leapDate.plusYears(1);
+
+        assertEquals(28, nextYearDate.getDayOfMonth());
+        assertEquals(2, nextYearDate.getMonthValue());
+    }
+
+    @Test
+    public void testRecurringExpenseLeapYearNextDueDate() {
+        LocalDate leapDate = LocalDate.of(2024, 2, 29);
+        RecurringExpense expense = new RecurringExpense("1", 500000, leapDate, "Tiá»n nhÃ ", "EXPENSE", "MainWallet", "CASH");
+        expense.setPeriod(Period.YEARLY);
+
+        LocalDate nextDue = expense.nextDueDate();
+        assertNotNull(nextDue);
+        assertTrue(nextDue.isAfter(LocalDate.now()));
+    }
+
+    @Test
+    public void testBillReminderServiceEmptyList() {
+        BillReminderService service = new BillReminderService();
+        List<String> reminders = service.getUpcomingReminders(new ArrayList<>(), 5);
+        assertNotNull(reminders);
+        assertTrue(reminders.isEmpty());
+    }
+
+    @Test
+    public void testBillReminderServiceNullList() {
+        BillReminderService service = new BillReminderService();
+        List<String> reminders = service.getUpcomingReminders(null, 5);
+        assertNotNull(reminders);
+        assertTrue(reminders.isEmpty());
+    }
+
+    @Test
+    public void testBillReminderUpcomingDetection() {
+        BillReminderService service = new BillReminderService();
+        List<RecurringExpense> list = new ArrayList<>();
+
+        LocalDate dueSoon = LocalDate.now().plusDays(2);
+        RecurringExpense expense = new RecurringExpense("2", 200000, dueSoon, "Tiá»n máº¡ng", "EXPENSE", "MainWallet", "CASH");
+        expense.setPeriod(Period.MONTHLY);
+        list.add(expense);
+
+        List<String> reminders = service.getUpcomingReminders(list, 5);
+        assertEquals(1, reminders.size());
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\test\java\com\expensemanager\ExpenseManagerTest.java ===
+========================================
+
+package com.expensemanager;
+
+import com.expensemanager.model.Expense;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.Transaction;
+import com.expensemanager.service.ExpenseManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class ExpenseManagerTest {
+    private ExpenseManager manager;
+
+    @BeforeEach
+    public void setUp() {
+        manager = ExpenseManager.getInstance();
+        manager.setTransactions(new ArrayList<>());
+    }
+
+    @Test
+    public void testEmptyTransactionList() {
+        List<Transaction> list = manager.getTransactions();
+        assertNotNull(list);
+        assertTrue(list.isEmpty());
+    }
+
+    @Test
+    public void testSetTransactions() {
+        List<Transaction> list = new ArrayList<>();
+        list.add(new Expense("1", 100000, LocalDate.now(), "Ä‚n trÆ°a", "Ä‚n uá»‘ng", "VÃ­ chÃ­nh", "Tiá»n máº·t"));
+        manager.setTransactions(list);
+        assertEquals(1, manager.getTransactions().size());
+    }
+
+    @Test
+    public void testTotalIncomeCalculation() {
+        List<Transaction> list = new ArrayList<>();
+        list.add(new Income("1", 5000000, LocalDate.now(), "LÆ°Æ¡ng thÃ¡ng", "LÆ°Æ¡ng", "VÃ­ chÃ­nh", "CÃ´ng ty"));
+        list.add(new Income("2", 1000000, LocalDate.now(), "ThÆ°á»Ÿng dá»± Ã¡n", "ThÆ°á»Ÿng", "VÃ­ chÃ­nh", "CÃ´ng ty"));
+        manager.setTransactions(list);
+
+        double totalIncome = manager.getTransactions().stream()
+                .filter(t -> t instanceof Income)
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+        assertEquals(6000000, totalIncome);
+    }
+
+    @Test
+    public void testTotalExpenseCalculation() {
+        List<Transaction> list = new ArrayList<>();
+        list.add(new Expense("1", 200000, LocalDate.now(), "Tiá»n Ä‘iá»‡n", "HÃ³a Ä‘Æ¡n", "VÃ­ chÃ­nh", "Chuyá»ƒn khoáº£n"));
+        list.add(new Expense("2", 300000, LocalDate.now(), "Tiá»n máº¡ng", "HÃ³a Ä‘Æ¡n", "VÃ­ chÃ­nh", "Chuyá»ƒn khoáº£n"));
+        manager.setTransactions(list);
+
+        double totalExpense = manager.getTransactions().stream()
+                .filter(t -> t instanceof Expense)
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+        assertEquals(500000, totalExpense);
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\Main.java ===
+========================================
+
+//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
+// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
+public class Main {
+    public static void main(String[] args) {
+        //TIP Press <shortcut actionId="ShowIntentionActions"/> with your caret at the highlighted text
+        // to see how IntelliJ IDEA suggests fixing it.
+        System.out.printf("Hello and welcome!");
+
+        for (int i = 1; i <= 5; i++) {
+            //TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint
+            // for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
+            System.out.println("i = " + i);
+        }
+    }
+}
