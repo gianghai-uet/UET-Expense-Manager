@@ -6,104 +6,125 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.scene.control.*;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 
 public class BudgetController {
 
-    @FXML private ComboBox<String> cbCategory;
-    @FXML private TextField txtLimit;
-    @FXML private ComboBox<String> cbPeriod;
-    @FXML private TableView<Budget> tableBudgets;
+    @FXML private ComboBox<String> categoryComboBox;
+    @FXML private TextField limitTextField;
+    @FXML private ComboBox<String> periodComboBox;
+    @FXML private TableView<Budget> budgetsTableView;
 
     private ObservableList<Budget> budgetList;
 
     @FXML
     public void initialize() {
-        // Nạp dữ liệu cho các hộp chọn
-        cbCategory.getItems().addAll("Sức khỏe", "Giải trí", "Ăn uống", "Đi lại", "Giáo dục", "Khác");
-        cbPeriod.getItems().addAll("MONTHLY", "WEEKLY", "YEARLY");
-        cbPeriod.getSelectionModel().select("MONTHLY");
+        // Nạp dữ liệu mặc định cho các hộp chọn trên giao diện.
+        categoryComboBox.getItems().addAll("Sức khỏe", "Giải trí", "Ăn uống", "Đi lại", "Giáo dục", "Khác");
+        periodComboBox.getItems().addAll("MONTHLY", "WEEKLY", "YEARLY");
+        periodComboBox.getSelectionModel().select("MONTHLY");
 
+        // Hàm thiết lập cấu trúc cột cho bảng dữ liệu.
         setupTableColumns();
+
+        // Hàm tải dữ liệu ngân sách hiển thị lên bảng.
         loadTableData();
     }
 
     private void setupTableColumns() {
-        // Cột Danh mục
-        TableColumn<Budget, String> colCategory = new TableColumn<>("Danh mục");
-        colCategory.setCellValueFactory(new PropertyValueFactory<>("category"));
-        colCategory.setPrefWidth(120);
+        // Khởi tạo cột hiển thị tên danh mục chi tiêu.
+        TableColumn<Budget, String> categoryColumn = new TableColumn<>("Danh mục");
+        categoryColumn.setCellValueFactory(new PropertyValueFactory<>("category"));
+        categoryColumn.setPrefWidth(120);
 
-        // Cột Hạn mức
-        TableColumn<Budget, String> colLimit = new TableColumn<>("Hạn mức");
-        colLimit.setCellValueFactory(cellData ->
+        // Khởi tạo cột hiển thị giới hạn ngân sách được phép chi tiêu.
+        TableColumn<Budget, String> limitColumn = new TableColumn<>("Hạn mức");
+        limitColumn.setCellValueFactory(cellData ->
                 new SimpleStringProperty(String.format("%,.0f", cellData.getValue().getLimit()))
         );
-        colLimit.setPrefWidth(120);
+        limitColumn.setPrefWidth(120);
 
-        // Cột Đã chi (Tính toán động bằng cách quét các giao dịch)
-        TableColumn<Budget, String> colSpent = new TableColumn<>("Đã chi");
-        colSpent.setCellValueFactory(cellData -> {
-            double spent = ExpenseManager.getInstance().getSpentAmountByCategory(cellData.getValue().getCategory());
-            return new SimpleStringProperty(String.format("%,.0f", spent));
+        // Khởi tạo cột tính toán tự động số tiền đã thực chi.
+        TableColumn<Budget, String> spentColumn = new TableColumn<>("Đã chi");
+        spentColumn.setCellValueFactory(cellData -> {
+            double spentAmount = ExpenseManager.getInstance().getSpentAmountByCategory(cellData.getValue().getCategory());
+            return new SimpleStringProperty(String.format("%,.0f", spentAmount));
         });
-        colSpent.setPrefWidth(120);
+        spentColumn.setPrefWidth(120);
 
-        // Cột Tình trạng (Cảnh báo vượt quá)
-        TableColumn<Budget, String> colStatus = new TableColumn<>("Tình trạng");
-        colStatus.setCellValueFactory(cellData -> {
-            Budget b = cellData.getValue();
-            double spent = ExpenseManager.getInstance().getSpentAmountByCategory(b.getCategory());
-            if (b.isExceeded(spent)) {
+        // Khởi tạo cột cảnh báo tình trạng ngân sách hiện tại.
+        TableColumn<Budget, String> statusColumn = new TableColumn<>("Tình trạng");
+        statusColumn.setCellValueFactory(cellData -> {
+            Budget currentBudget = cellData.getValue();
+            double spentAmount = ExpenseManager.getInstance().getSpentAmountByCategory(currentBudget.getCategory());
+
+            // Kiểm tra nếu số tiền đã chi vượt quá hạn mức cho phép.
+            if (currentBudget.isExceeded(spentAmount)) {
                 return new SimpleStringProperty("VƯỢT NGÂN SÁCH!");
             }
             return new SimpleStringProperty("An toàn");
         });
-        colStatus.setPrefWidth(150);
+        statusColumn.setPrefWidth(150);
 
-        tableBudgets.getColumns().clear();
-        tableBudgets.getColumns().addAll(colCategory, colLimit, colSpent, colStatus);
+        // Xóa các cột cũ và cập nhật lại toàn bộ cột mới vào bảng.
+        budgetsTableView.getColumns().clear();
+        budgetsTableView.getColumns().addAll(categoryColumn, limitColumn, spentColumn, statusColumn);
     }
 
     private void loadTableData() {
+        // Lấy danh sách ngân sách từ hệ thống trung tâm và nạp vào danh sách quan sát.
         budgetList = FXCollections.observableArrayList(ExpenseManager.getInstance().getBudgets());
-        tableBudgets.setItems(budgetList);
+        budgetsTableView.setItems(budgetList);
     }
 
     @FXML
     public void handleAddBudget() {
         try {
-            if (cbCategory.getValue() == null) throw new Exception("Vui lòng chọn danh mục!");
+            // Kiểm tra xem người dùng đã chọn danh mục hay chưa.
+            if (categoryComboBox.getValue() == null) {
+                throw new IllegalArgumentException("Vui lòng chọn danh mục!");
+            }
 
-            double limit = Double.parseDouble(txtLimit.getText());
-            String period = cbPeriod.getValue();
+            // Lấy thông tin giới hạn tiền và chu kỳ từ giao diện người dùng.
+            double budgetLimit = Double.parseDouble(limitTextField.getText());
+            String budgetPeriod = periodComboBox.getValue();
 
-            Budget newBudget = new Budget(cbCategory.getValue(), limit, period);
+            // Khởi tạo đối tượng ngân sách mới.
+            Budget newBudget = new Budget(categoryComboBox.getValue(), budgetLimit, budgetPeriod);
+
+            // Lưu ngân sách mới vào hệ thống quản lý trung tâm.
             ExpenseManager.getInstance().addBudget(newBudget);
 
-            // Cập nhật lại bảng
+            // Cập nhật lại dữ liệu hiển thị trên bảng một cách đồng bộ.
             budgetList.setAll(ExpenseManager.getInstance().getBudgets());
-            tableBudgets.refresh();
+            budgetsTableView.refresh();
 
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Thành công");
-            alert.setHeaderText(null);
-            alert.setContentText("Đã thiết lập ngân sách cho " + cbCategory.getValue());
-            alert.showAndWait();
+            // Hiển thị thông báo thành công cho người dùng.
+            showAlert(Alert.AlertType.INFORMATION, "Thành công", "Đã thiết lập ngân sách cho " + categoryComboBox.getValue());
 
-            txtLimit.clear();
+            // Xóa trắng ô nhập liệu để chuẩn bị cho lần nhập tiếp theo.
+            limitTextField.clear();
 
         } catch (NumberFormatException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Lỗi");
-            alert.setContentText("Hạn mức phải là số!");
-            alert.showAndWait();
+            // Xử lý lỗi nếu người dùng nhập chữ cái vào ô yêu cầu nhập số.
+            showAlert(Alert.AlertType.ERROR, "Lỗi định dạng", "Hạn mức ngân sách phải là số hợp lệ!");
         } catch (Exception e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Lỗi");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
+            // Xử lý các lỗi ngoại lệ nghiệp vụ khác có thể xảy ra trong quá trình thêm.
+            showAlert(Alert.AlertType.ERROR, "Lỗi hệ thống", e.getMessage());
         }
+    }
+
+    // Hàm hỗ trợ hiển thị hộp thoại thông báo nhằm giảm thiểu việc lặp mã nguồn.
+    private void showAlert(Alert.AlertType alertType, String title, String message) {
+        Alert alert = new Alert(alertType);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

@@ -8,39 +8,45 @@ import java.util.List;
 
 public class BillReminderService {
 
+    // Khai báo hằng số cho tên mặc định để tránh việc gõ lặp đi lặp lại một chuỗi.
+    private static final String DEFAULT_NAME = "Hóa đơn định kỳ";
+
     /**
      * Quét toàn bộ danh sách RecurringExpense và trả về danh sách thông báo
-     * các hóa đơn sắp đến hạn trong vòng maxDays ngày (3-5 ngày).
+     * các hóa đơn sắp đến hạn trong vòng maxDays ngày.
      */
     public List<String> getUpcomingReminders(List<RecurringExpense> expenses, int maxDays) {
         List<String> reminders = new ArrayList<>();
         LocalDate today = LocalDate.now();
 
+        // Kiểm tra dữ liệu đầu vào để bảo vệ vòng lặp khỏi lỗi NullPointerException.
         if (expenses == null || expenses.isEmpty()) {
             return reminders;
         }
 
         for (RecurringExpense expense : expenses) {
-            // Gọi hàm nextDueDate() đã làm từ Issue #8
             LocalDate nextDue = expense.nextDueDate();
 
-            if (nextDue != null) {
-                long daysRemaining = ChronoUnit.DAYS.between(today, nextDue);
+            // Bỏ qua và xét giao dịch tiếp theo nếu khoản chi này không có ngày đến hạn.
+            if (nextDue == null) {
+                continue;
+            }
 
-                // Lọc hóa đơn sắp đến hạn trong vòng 0 -> maxDays ngày
-                if (daysRemaining >= 0 && daysRemaining <= maxDays) {
-                    String name = (expense.getNote() != null && !expense.getNote().isEmpty())
-                            ? expense.getNote() : "Hóa đơn định kỳ";
-                    reminders.add(String.format("• Khoản chi: %s - Còn %d ngày nữa đến hạn (%s)",
-                            name, daysRemaining, nextDue));
-                }
-                // Cảnh báo nếu hóa đơn đã quá hạn
-                else if (daysRemaining < 0) {
-                    String name = (expense.getNote() != null && !expense.getNote().isEmpty())
-                            ? expense.getNote() : "Hóa đơn định kỳ";
-                    reminders.add(String.format("• Khoản chi: %s - ĐÃ QUÁ HẠN %d ngày! (%s)",
-                            name, Math.abs(daysRemaining), nextDue));
-                }
+            long daysRemaining = ChronoUnit.DAYS.between(today, nextDue);
+
+            // Xử lý chuỗi tên hiển thị, nếu người dùng không ghi chú thì dùng tên mặc định.
+            String expenseName = (expense.getNote() != null && !expense.getNote().trim().isEmpty())
+                    ? expense.getNote().trim() : DEFAULT_NAME;
+
+            // Lọc và định dạng thông báo cho các hóa đơn sắp đến hạn.
+            if (daysRemaining >= 0 && daysRemaining <= maxDays) {
+                reminders.add(String.format("• Khoản chi: %s - Còn %d ngày nữa đến hạn (%s)",
+                        expenseName, daysRemaining, nextDue));
+            }
+            // Phát ra cảnh báo khẩn cấp nếu hóa đơn đã bị trễ hạn thanh toán.
+            else if (daysRemaining < 0) {
+                reminders.add(String.format("• Khoản chi: %s - ĐÃ QUÁ HẠN %d ngày! (%s)",
+                        expenseName, Math.abs(daysRemaining), nextDue));
             }
         }
         return reminders;
