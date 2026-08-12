@@ -14,7 +14,6 @@ public class JsonStorage implements Storage {
     private final Gson gson;
 
     public JsonStorage() {
-        // Đã xóa mớ Anonymous Class lộn xộn cũ.
         // Đăng ký TransactionAdapter của Minh và thêm Adapter cho LocalDate.
         this.gson = new GsonBuilder()
                 .registerTypeAdapter(Transaction.class, new TransactionAdapter())

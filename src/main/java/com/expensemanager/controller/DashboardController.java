@@ -44,7 +44,7 @@ public class DashboardController {
             }
         }
 
-        // Định dạng số có dấu phẩy (Ví dụ: 1,000,000) và đẩy lên giao diện
+        // Định dạng số có dạng dấu phẩy (Ví dụ: 1,000,000) và đẩy lên giao diện
         if (lblTotalIncome != null) lblTotalIncome.setText(String.format("%,.0f VND", totalIncome));
         if (lblTotalExpense != null) lblTotalExpense.setText(String.format("%,.0f VND", totalExpense));
         if (lblBalance != null) lblBalance.setText(String.format("%,.0f VND", totalIncome - totalExpense));
@@ -59,7 +59,7 @@ public class DashboardController {
         // 3. ĐỔ DỮ LIỆU BIỂU ĐỒ CỘT (Hiển thị song song cả Thu và Chi)
         barChartMonth.getData().clear();
 
-        // Cột Tổng Thu (Màu thứ 1)
+        // Cột Tổng Thu
         Map<String, Double> incomeMonthStats = manager.getTotalByMonth(TransactionType.INCOME);
         XYChart.Series<String, Number> seriesIncome = new XYChart.Series<>();
         seriesIncome.setName("Tổng thu");
@@ -67,7 +67,7 @@ public class DashboardController {
             seriesIncome.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
         }
 
-        // Cột Tổng Chi (Màu thứ 2)
+        // Cột Tổng Chi
         Map<String, Double> expenseMonthStats = manager.getTotalByMonth(TransactionType.EXPENSE);
         XYChart.Series<String, Number> seriesExpense = new XYChart.Series<>();
         seriesExpense.setName("Tổng chi");
@@ -78,11 +78,9 @@ public class DashboardController {
         // Đẩy cả 2 nhóm dữ liệu vào biểu đồ
         barChartMonth.getData().addAll(seriesIncome, seriesExpense);
 
-        // ==========================================================
         // 4. ĐỔ DỮ LIỆU THỐNG KÊ NÂNG CAO LÊN GIAO DIỆN
-        // ==========================================================
 
-        // A. Xử lý Khoản chi nhỏ nhất (Đổi sang màu Xanh lá cây)
+        // Xử lý Khoản chi nhỏ nhất (màu Xanh lá cây)
         Transaction minExpense = manager.getMinExpense();
         if (minExpense != null) {
             lblMinExpense.setText(String.format("%,.0f VND\n", minExpense.getAmount())
@@ -94,7 +92,7 @@ public class DashboardController {
             lblMinExpense.setStyle("-fx-text-fill: #95a5a6;"); // Màu xám nếu trống
         }
 
-        // B. Xử lý Top Danh mục tốn kém (Thêm Huy chương và Màu sắc)
+        // Xử lý Top Danh mục tốn kém (Kiểu Huy chương và Màu sắc)
         if (vboxTopCategories != null) {
             vboxTopCategories.getChildren().clear(); // Xóa dữ liệu cũ
             int rank = 1;
@@ -130,9 +128,7 @@ public class DashboardController {
         }
     }
 
-    // ==========================================================
-    // --- NÂNG CẤP XUẤT BÁO CÁO EXCEL CHUẨN ĐẸP (CÓ MÀU SẮC) ---
-    // ==========================================================
+    // --- XUẤT BÁO CÁO EXCEL CHUẨN ĐẸP  ---
     @FXML
     public void handleExportExcel() {
         javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
@@ -147,11 +143,9 @@ public class DashboardController {
             try (java.io.PrintWriter writer = new java.io.PrintWriter(
                     new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
 
-                // Sử dụng "Tuyệt chiêu" xuất HTML Table để Excel tự động chia cột và nhận diện màu sắc
                 writer.println("<html><head><meta charset=\"UTF-8\"></head><body>");
                 writer.println("<table border='1' style='border-collapse: collapse; font-family: Arial, sans-serif;'>");
 
-                // Tiêu đề bảng: Đổ màu nền xanh tím giống giao diện, chữ trắng in đậm
                 writer.println("<tr style='background-color: #4318FF; color: white; font-weight: bold; text-align: center;'>");
                 writer.println("<th style='padding: 10px;'>Ngày</th>");
                 writer.println("<th style='padding: 10px;'>Danh mục</th>");

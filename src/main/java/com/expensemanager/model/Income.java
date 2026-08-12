@@ -21,6 +21,7 @@ public class Income extends Transaction {
     @Override
     public TransactionType getType() { return TransactionType.INCOME; }
 
+    //.,.//
     @Override
     public double getSignedAmount() { return getAmount(); }
 
