@@ -518,7 +518,8 @@ public class LoginController {
 
     private void openMainApp(String username, String password) {
         try {
-            URL fxmlLocation = getClass().getResource("/fxml/DashboardView.fxml");
+            // Sá»¬A DÃ’NG NÃ€Y: Náº¡p bá»™ khung MainLayout thay vÃ¬ DashboardView
+            URL fxmlLocation = getClass().getResource("/fxml/MainLayout.fxml");
             FXMLLoader loader = new FXMLLoader(fxmlLocation);
             Parent root = loader.load();
 
@@ -557,6 +558,18 @@ import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.ProgressIndicator;
 import javafx.concurrent.Task;
+import javafx.scene.image.Image;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
+import javafx.geometry.VPos;
 
 import com.expensemanager.model.Transaction;
 import com.expensemanager.model.RecurringExpense;
@@ -570,13 +583,17 @@ import com.expensemanager.service.BillReminderService;
  */
 public class MainController {
 
+    @FXML private javafx.scene.image.ImageView imgAvatar;
+    @FXML private javafx.scene.control.Label lblUsername;
+    @FXML private javafx.scene.control.Label lblRole;
+
     @FXML private Button btnDashboard;
     @FXML private Button btnTransaction;
     @FXML private Button btnWallet;
     @FXML private Button btnBudget;
     @FXML private Button btnCategory;
     @FXML private Button btnSavingGoal;
-    
+
     @FXML private StackPane contentArea;
     @FXML private ProgressIndicator loadingSpinner;
 
@@ -606,6 +623,30 @@ public class MainController {
         this.currentUser = username;
         this.currentPassword = password;
 
+        // ==========================================
+        // Cáº¬P NHáº¬T GIAO DIá»†N THEO NGÆ¯á»œI DÃ™NG (DYNAMIC UI)
+        // ==========================================
+        if (lblUsername != null && username != null) {
+            lblUsername.setText(username);
+            lblUsername.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #2B3674;");
+        }
+
+        if (lblRole != null && username != null) {
+            // Tá»± Ä‘á»™ng phÃ¢n quyá»n hiá»ƒn thá»‹ chá»©c danh trÃªn giao diá»‡n
+            if (username.equalsIgnoreCase("Giang A Hai") || username.equalsIgnoreCase("GiÃ ng A Háº£i")) {
+                lblRole.setText("TrÆ°á»Ÿng nhÃ³m UET");
+                lblRole.setStyle("-fx-border-color: #4318FF; -fx-text-fill: #4318FF; -fx-border-radius: 5; -fx-padding: 2 8 2 8; -fx-font-weight: bold;");
+            } else {
+                lblRole.setText("ThÃ nh viÃªn");
+                lblRole.setStyle("-fx-border-color: #A3AED0; -fx-text-fill: #A3AED0; -fx-border-radius: 5; -fx-padding: 2 8 2 8;");
+            }
+        }
+
+        if (imgAvatar != null && username != null && !username.isEmpty()) {
+            // Tá»± Ä‘á»™ng táº¡o Avatar Gradient tá»« chá»¯ cÃ¡i Ä‘áº§u cá»§a user
+            imgAvatar.setImage(createAvatar(username));
+        }
+
         System.out.println("Äang náº¡p dá»¯ liá»‡u báº£o máº­t cho user: " + username);
 
         // --- Báº®T Äáº¦U LUá»’NG NGáº¦M Äá»ŒC Dá»® LIá»†U ÄA NGÆ¯á»œI DÃ™NG ---
@@ -615,9 +656,10 @@ public class MainController {
             @Override
             protected List<Transaction> call() throws Exception {
                 String filePath = "data/" + username + "_transactions.csv";
-                secureStorage = new SecureCsvStorage(password);
+                // Ãp dá»¥ng Strategy Pattern cho luá»“ng táº£i dá»¯ liá»‡u báº£o máº­t
+                com.expensemanager.storage.StorageContext context = new com.expensemanager.storage.StorageContext(new SecureCsvStorage(password));
                 Thread.sleep(1500); // MÃ´ phá»ng táº£i dá»¯ liá»‡u
-                return secureStorage.load(filePath);
+                return context.load(filePath);
             }
         };
 
@@ -628,10 +670,10 @@ public class MainController {
             ExpenseManager.getInstance().setTransactions(loadedData);
 
             System.out.println("Console log: Táº£i vÃ  giáº£i mÃ£ xong " + (loadedData != null ? loadedData.size() : 0) + " giao dá»‹ch ngáº§m!");
-            
+
             loadView("/fxml/DashboardView.fxml");
-            
-            // --- Gá»ŒI HÃ€M Báº¬T ALERT THEO YÃŠU Cáº¦U Cá»¦A NHÃ“M TRÆ¯á»žNG ---
+
+            // --- Gá»ŒI HÃ€M Báº¬T ALERT THEO YÃŠU Cáº¦U ---
             checkAndShowBillReminders();
         });
 
@@ -646,6 +688,36 @@ public class MainController {
         Thread backgroundThread = new Thread(loadDataTask);
         backgroundThread.setDaemon(true);
         backgroundThread.start();
+    }
+
+    /**
+     * Thuáº­t toÃ¡n tá»± Ä‘á»™ng táº¡o Avatar Chá»¯ cÃ¡i bo trÃ²n Gradient.
+     */
+    private Image createAvatar(String username) {
+        String initial = username.substring(0, 1).toUpperCase();
+        Canvas canvas = new Canvas(100, 100);
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+
+        // Váº½ ná»n Gradient bo trÃ²n (MÃ u xanh tÃ­m cÃ´ng nghá»‡)
+        LinearGradient gradient = new LinearGradient(
+                0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#4318FF")),
+                new Stop(1, Color.web("#00E5FF"))
+        );
+        gc.setFill(gradient);
+        gc.fillOval(0, 0, 100, 100);
+
+        // Váº½ chá»¯ cÃ¡i á»Ÿ chÃ­nh giá»¯a
+        gc.setFill(Color.WHITE);
+        gc.setFont(Font.font("System", FontWeight.BOLD, 50));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.fillText(initial, 50, 50);
+
+        // Xuáº¥t ra hÃ¬nh áº£nh trong suá»‘t
+        SnapshotParameters params = new SnapshotParameters();
+        params.setFill(Color.TRANSPARENT);
+        return canvas.snapshot(params, null);
     }
 
     /**
@@ -1429,11 +1501,9 @@ public class WalletController {
             String type = cbType.getValue();
             Wallet newWallet;
 
-            if ("Tiá»n máº·t".equals(type)) {
-                newWallet = new CashWallet(name, balance);
-            } else {
-                newWallet = new BankAccount(name, balance);
-            }
+            // Ãp dá»¥ng Factory Method Pattern
+            String factoryType = "Tiá»n máº·t".equals(type) ? "CASH" : "BANK";
+            newWallet = com.expensemanager.service.WalletFactory.create(factoryType, name, balance);
 
             ExpenseManager.getInstance().addWallet(newWallet);
             walletList.setAll(ExpenseManager.getInstance().getWallets());
@@ -2486,6 +2556,64 @@ public class ExpenseManager {
 
 
 ========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\TransactionFactory.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.expensemanager.enums.TransactionType;
+import com.expensemanager.model.Expense;
+import com.expensemanager.model.Income;
+import com.expensemanager.model.Transaction;
+import java.time.LocalDate;
+
+public class TransactionFactory {
+    public static Transaction create(TransactionType type, String id, double amount, LocalDate date,
+                                     String note, String category, String wallet,
+                                     String extraField) {
+        return switch (type) {
+            case INCOME -> new Income(id, amount, date, note, category, wallet, extraField);
+            case EXPENSE -> new Expense(id, amount, date, note, category, wallet, extraField);
+        };
+    }
+
+    public static Transaction create(TransactionType type, String id, double amount, String currency,
+                                     LocalDate date, String note, String category, String wallet,
+                                     String extraField) {
+        return switch (type) {
+            case INCOME -> new Income(id, amount, currency, date, note, category, wallet, extraField);
+            case EXPENSE -> new Expense(id, amount, currency, date, note, category, wallet, extraField);
+        };
+    }
+}
+
+
+========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\service\WalletFactory.java ===
+========================================
+
+package com.expensemanager.service;
+
+import com.expensemanager.model.BankAccount;
+import com.expensemanager.model.CashWallet;
+import com.expensemanager.model.Wallet;
+
+public class WalletFactory {
+    public static Wallet create(String type, String name, double balance) {
+        if (type == null) {
+            throw new IllegalArgumentException("Loáº¡i vÃ­ khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+        }
+
+        return switch (type.toUpperCase()) {
+            case "CASH" -> new CashWallet(name, balance);
+            case "BANK", "BANK_ACCOUNT" -> new BankAccount(name, balance);
+            default -> throw new IllegalArgumentException("Loáº¡i vÃ­ khÃ´ng há»£p lá»‡: " + type);
+        };
+    }
+}
+
+
+========================================
 === C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\CsvStorage.java ===
 ========================================
 
@@ -2809,6 +2937,36 @@ public interface Storage {
 
 
 ========================================
+=== C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\StorageContext.java ===
+========================================
+
+package com.expensemanager.storage;
+
+import com.expensemanager.model.Transaction;
+import java.util.List;
+
+public class StorageContext {
+    private Storage strategy;
+
+    public StorageContext(Storage strategy) {
+        this.strategy = strategy;
+    }
+
+    public void setStrategy(Storage strategy) {
+        this.strategy = strategy;
+    }
+
+    public void save(List<Transaction> transactions, String path) {
+        strategy.save(transactions, path);
+    }
+
+    public List<Transaction> load(String path) {
+        return strategy.load(path);
+    }
+}
+
+
+========================================
 === C:\Users\Windows\IdeaProjects\UET-Expense-Manager\src\main\java\com\expensemanager\storage\TransactionAdapter.java ===
 ========================================
 
@@ -2916,11 +3074,10 @@ public class MainApp extends Application {
         Task<Void> saveTask = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                CsvStorage storage = new CsvStorage();
+                // Ãp dá»¥ng Strategy Pattern
+                com.expensemanager.storage.StorageContext storageContext = new com.expensemanager.storage.StorageContext(new CsvStorage());
                 Thread.sleep(1000);
-
-                // Sá»¬A: Láº¥y dá»¯ liá»‡u tháº­t tá»« NÃ£o bá»™ Ä‘á»ƒ ghi Ä‘Ã¨ xuá»‘ng file
-                storage.save(ExpenseManager.getInstance().getTransactions(), "transactions.csv");
+                storageContext.save(ExpenseManager.getInstance().getTransactions(), "transactions.csv");
 
                 System.out.println("Console log: LÆ°u ngáº§m thÃ nh cÃ´ng!");
                 return null;
@@ -3420,11 +3577,15 @@ public class MainApp extends Application {
     <left>
         <VBox prefHeight="200.0" prefWidth="220.0" styleClass="sidebar" stylesheets="@../css/style.css" BorderPane.alignment="CENTER">
             <children>
-                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
+                <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0" spacing="5.0">
                     <children>
-                        <ImageView fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
-                        <Label text="GiÃ ng A Háº£i" />
-                        <Label style="-fx-border-color: #A3AED0;" text="TrÆ°á»Ÿng nhÃ³m UET" />
+                        <!-- ÄÃƒ THÃŠM fx:id Äá»‚ CODE JAVA CÃ“ THá»‚ ÄIá»€U KHIá»‚N -->
+                        <ImageView fx:id="imgAvatar" fitHeight="103.0" fitWidth="151.0" pickOnBounds="true" preserveRatio="true" />
+
+                        <Label fx:id="lblUsername" text="GiÃ ng A Háº£i" />
+
+                        <!-- ÄÃƒ THÃŠM fx:id VÃ€ TINH CHá»ˆNH Láº I CSS Äá»‚ BO GÃ“C TRÃ”NG GIá»NG HUY HIá»†U (BADGE) -->
+                        <Label fx:id="lblRole" style="-fx-border-color: #A3AED0; -fx-border-radius: 5; -fx-padding: 2 8 2 8;" text="TrÆ°á»Ÿng nhÃ³m UET" />
                     </children>
                 </VBox>
                 <Button fx:id="btnDashboard" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="nav-button" text="Tá»•ng quan (Dashboard)" />
@@ -3792,8 +3953,8 @@ public class BillReminderAndEdgeCaseTest {
     @Test
     public void testRecurringExpenseLeapYearNextDueDate() {
         LocalDate leapDate = LocalDate.of(2024, 2, 29);
-        RecurringExpense expense = new RecurringExpense("1", 500000, leapDate, "Tiá»n nhÃ ", "EXPENSE", "MainWallet", "CASH");
-        expense.setPeriod(Period.YEARLY);
+        // ÄÃ£ sá»­a: Truyá»n Period.YEARLY trá»±c tiáº¿p vÃ o constructor lÃ m tham sá»‘ thá»© 8
+        RecurringExpense expense = new RecurringExpense("1", 500000, leapDate, "Tiá»n nhÃ ", "EXPENSE", "MainWallet", "CASH", Period.YEARLY);
 
         LocalDate nextDue = expense.nextDueDate();
         assertNotNull(nextDue);
@@ -3822,8 +3983,8 @@ public class BillReminderAndEdgeCaseTest {
         List<RecurringExpense> list = new ArrayList<>();
 
         LocalDate dueSoon = LocalDate.now().plusDays(2);
-        RecurringExpense expense = new RecurringExpense("2", 200000, dueSoon, "Tiá»n máº¡ng", "EXPENSE", "MainWallet", "CASH");
-        expense.setPeriod(Period.MONTHLY);
+        // ÄÃ£ sá»­a: Truyá»n Period.MONTHLY trá»±c tiáº¿p vÃ o constructor lÃ m tham sá»‘ thá»© 8
+        RecurringExpense expense = new RecurringExpense("2", 200000, dueSoon, "Tiá»n máº¡ng", "EXPENSE", "MainWallet", "CASH", Period.MONTHLY);
         list.add(expense);
 
         List<String> reminders = service.getUpcomingReminders(list, 5);
