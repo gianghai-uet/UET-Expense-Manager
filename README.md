@@ -397,8 +397,8 @@ Dự án có bộ Unit Test viết bằng JUnit 5, bao phủ các thành phần 
 |-----|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 1   | Giàng A Hải     | Leader của nhóm, xây dựng GUI, tối ưu hoá đa luồng, đóng gói sản phẩm                                                                                                |
 | 2   | Dương Văn Tuyên | Xây dựng cây kế thừa gốc, tổ chức dữ liệu và thuật toán, tối ưu hoá và bảo mật                                                                                       |
-| 3   | Trần Đức Minh   | Cài đặt Storage interface và các lớp Csvstorage, JsonStorage, tối ưu hoá lưu trữ danh sách giao dịch và danh mục trong bộ nhớ, tích hợp API tỷ giá hối đoái ngoại tệ | 
-| 4   | Trần Đức Tuấn   | Kiểm thử,                                                                                                                                                            | 
+| 3   | Trần Ngọc  Minh | Cài đặt Storage interface và các lớp Csvstorage, JsonStorage, tối ưu hoá lưu trữ danh sách giao dịch và danh mục trong bộ nhớ, tích hợp API tỷ giá hối đoái ngoại tệ | 
+| 4   | Trần Quốc Tuấn  | Xây dựng lớp điều phối, logic validation, canảnh báo ngân hàng & nhắc nhở hoá đơn, Unit Test                                                                          | 
 
 ## 11. License
 
