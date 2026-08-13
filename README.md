@@ -197,8 +197,6 @@ mvn test
 
 ## 7. Ảnh chụp màn hình
 
-> Chèn ảnh chụp màn hình thực tế của ứng dụng vào các mục bên dưới trước khi nộp bài. Lưu ảnh vào thư mục `docs/screenshots/` trong repo rồi cập nhật lại đường dẫn.
-
 ### 7.1. Màn hình Đăng nhập
 
 ![Màn hình đăng nhập](docs/screenshots/login.png)
